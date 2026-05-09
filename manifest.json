@@ -1,0 +1,137 @@
+{
+  "name": "VitalAI — Health Monitor",
+  "short_name": "VitalAI",
+  "description": "AI-powered health monitoring app with Gemini symptom analysis, real-time vitals tracking, emergency SOS, and offline support.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "browser"],
+  "orientation": "portrait-primary",
+  "theme_color": "#050a14",
+  "background_color": "#050a14",
+  "lang": "en-US",
+  "categories": ["health", "medical", "fitness"],
+  "dir": "ltr",
+  "prefer_related_applications": false,
+
+  "icons": [
+    {
+      "src": "icons/icon-72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-152.png",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+
+  "shortcuts": [
+    {
+      "name": "Emergency SOS",
+      "short_name": "SOS",
+      "description": "Access emergency contacts and first aid",
+      "url": "/?view=emergency",
+      "icons": [{ "src": "icons/shortcut-sos.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "AI Symptom Checker",
+      "short_name": "AI Check",
+      "description": "Analyze symptoms with Gemini AI",
+      "url": "/?view=ai",
+      "icons": [{ "src": "icons/shortcut-ai.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "My Vitals",
+      "short_name": "Vitals",
+      "description": "View real-time health vitals",
+      "url": "/?view=dashboard",
+      "icons": [{ "src": "icons/shortcut-vitals.png", "sizes": "96x96" }]
+    }
+  ],
+
+  "screenshots": [
+    {
+      "src": "screenshots/dashboard.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Health Dashboard showing real-time vitals"
+    },
+    {
+      "src": "screenshots/ai-checker.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "AI Symptom Checker powered by Gemini"
+    }
+  ],
+
+  "share_target": {
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text":  "text"
+    }
+  },
+
+  "protocol_handlers": [
+    {
+      "protocol": "web+vitalaai",
+      "url": "/?intent=%s"
+    }
+  ],
+
+  "related_applications": [],
+
+  "edge_side_panel": {
+    "preferred_width": 400
+  }
+}

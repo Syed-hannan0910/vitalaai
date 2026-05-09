@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="theme-color" content="#050a14"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>VitalAI — Health Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+<style>
+/* ═══ DESIGN SYSTEM ═══ */
+:root{
+  --bg:#050a14;--bg2:#0a1220;--bg3:#0f1a2e;--bg4:#162040;
+  --cyan:#00d4ff;--cyan2:#00a8d4;--cyan-dim:rgba(0,212,255,.12);
+  --amber:#ffaa00;--amber-dim:rgba(255,170,0,.12);
+  --red:#ff2d55;--red-dim:rgba(255,45,85,.12);
+  --green:#00e676;--green-dim:rgba(0,230,118,.1);
+  --purple:#b388ff;--purple-dim:rgba(179,136,255,.12);
+  --text:#e8f0fe;--text2:#8fa8d0;--text3:#445a7a;
+  --border:rgba(0,212,255,.1);--border2:rgba(0,212,255,.2);
+  --font:'Outfit',sans-serif;--mono:'JetBrains Mono',monospace;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--font)}
+body{display:flex;flex-direction:column;position:relative;overflow:hidden}
+
+/* ═══ BACKGROUND ═══ */
+.bg-mesh{
+  position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+}
+.bg-mesh::before{
+  content:'';position:absolute;width:600px;height:600px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,212,255,.06) 0%,transparent 70%);
+  top:-200px;right:-100px;animation:pulse-bg 8s ease-in-out infinite;
+}
+.bg-mesh::after{
+  content:'';position:absolute;width:400px;height:400px;border-radius:50%;
+  background:radial-gradient(circle,rgba(179,136,255,.05) 0%,transparent 70%);
+  bottom:-100px;left:-100px;animation:pulse-bg 10s ease-in-out infinite reverse;
+}
+@keyframes pulse-bg{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+
+/* Grid lines */
+.grid-lines{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(var(--border) 1px,transparent 1px),
+    linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:40px 40px;opacity:.3;
+}
+
+/* ═══ STATUS BAR ═══ */
+.status-bar{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  height:calc(44px + var(--safe-top));
+  padding:var(--safe-top) 16px 0;
+  display:flex;align-items:flex-end;justify-content:space-between;
+  padding-bottom:8px;
+  background:linear-gradient(to bottom,rgba(5,10,20,.95),transparent);
+  backdrop-filter:blur(10px);
+}
+.status-left{display:flex;align-items:center;gap:8px}
+.app-logo{
+  font-size:.75rem;font-weight:800;letter-spacing:.1em;
+  color:var(--cyan);text-transform:uppercase;font-family:var(--mono);
+}
+.ai-badge{
+  background:var(--cyan-dim);border:1px solid var(--cyan);border-radius:4px;
+  font-size:.5rem;font-weight:700;color:var(--cyan);padding:1px 5px;
+  letter-spacing:.08em;font-family:var(--mono);
+  animation:badge-pulse 3s ease-in-out infinite;
+}
+@keyframes badge-pulse{0%,100%{opacity:1}50%{opacity:.6}}
+.status-right{display:flex;align-items:center;gap:6px}
+.status-time{font-family:var(--mono);font-size:.72rem;color:var(--text2)}
+.signal-icon{display:flex;align-items:flex-end;gap:2px;height:12px}
+.signal-icon span{
+  display:block;width:3px;background:var(--cyan);border-radius:1px;
+  animation:signal 2s ease-in-out infinite;
+}
+.signal-icon span:nth-child(1){height:4px;animation-delay:.0s}
+.signal-icon span:nth-child(2){height:7px;animation-delay:.1s}
+.signal-icon span:nth-child(3){height:10px;animation-delay:.2s}
+.signal-icon span:nth-child(4){height:13px;animation-delay:.3s}
+@keyframes signal{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ═══ MAIN SCROLL ═══ */
+.app-scroll{
+  position:fixed;top:calc(44px + var(--safe-top));
+  bottom:calc(64px + var(--safe-bottom));
+  left:0;right:0;
+  overflow-y:auto;overflow-x:hidden;
+  z-index:10;
+  scroll-behavior:smooth;
+  -webkit-overflow-scrolling:touch;
+}
+.app-scroll::-webkit-scrollbar{display:none}
+
+/* ═══ VIEWS ═══ */
+.view{display:none;padding:16px 16px 0;animation:view-in .3s ease}
+.view.active{display:block}
+@keyframes view-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* ═══ BOTTOM NAV ═══ */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:200;
+  height:calc(64px + var(--safe-bottom));
+  padding:0 4px;padding-bottom:var(--safe-bottom);
+  display:flex;align-items:flex-start;
+  background:rgba(5,10,20,.95);
+  border-top:1px solid var(--border2);
+  backdrop-filter:blur(20px);
+}
+.nav-btn{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;padding:10px 4px;border:none;background:none;cursor:pointer;
+  transition:all .2s;position:relative;
+}
+.nav-btn .nav-icon{font-size:1.3rem;transition:all .2s;filter:grayscale(1);opacity:.5}
+.nav-btn .nav-label{font-family:var(--mono);font-size:.5rem;letter-spacing:.08em;color:var(--text3);transition:all .2s;text-transform:uppercase}
+.nav-btn.active .nav-icon{filter:none;opacity:1;transform:translateY(-2px)}
+.nav-btn.active .nav-label{color:var(--cyan)}
+.nav-btn.active::after{
+  content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);
+  width:32px;height:2px;background:var(--cyan);border-radius:0 0 4px 4px;
+  box-shadow:0 0 10px var(--cyan);
+}
+.nav-btn.emergency-nav .nav-icon{font-size:1.5rem}
+.nav-btn.emergency-nav.active .nav-icon{filter:drop-shadow(0 0 8px var(--red))}
+.nav-btn.emergency-nav.active .nav-label{color:var(--red)}
+.nav-btn.emergency-nav.active::after{background:var(--red);box-shadow:0 0 10px var(--red)}
+
+/* ═══ SECTION HEADER ═══ */
+.sec-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sec-title{font-size:.62rem;font-weight:700;letter-spacing:.14em;color:var(--cyan);text-transform:uppercase;font-family:var(--mono)}
+.sec-time{font-family:var(--mono);font-size:.58rem;color:var(--text3)}
+
+/* ═══ CARDS ═══ */
+.card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:16px;padding:16px;margin-bottom:12px;position:relative;overflow:hidden;
+}
+.card::before{
+  content:'';position:absolute;inset:0;border-radius:16px;pointer-events:none;
+  background:linear-gradient(135deg,rgba(0,212,255,.03) 0%,transparent 60%);
+}
+
+/* ═══ VIEW: DASHBOARD ═══ */
+.greeting{margin-bottom:16px}
+.greeting-sub{font-size:.7rem;color:var(--text2);font-family:var(--mono);letter-spacing:.06em}
+.greeting-name{font-size:1.4rem;font-weight:700;margin-top:2px}
+.greeting-name span{color:var(--cyan)}
+
+/* Vital ring card */
+.heart-card{
+  background:var(--bg2);border:1px solid rgba(255,45,85,.3);border-radius:20px;
+  padding:20px;margin-bottom:12px;display:flex;align-items:center;gap:20px;
+  position:relative;overflow:hidden;
+}
+.heart-card::after{
+  content:'';position:absolute;top:-20px;right:-20px;
+  width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,45,85,.08) 0%,transparent 70%);
+}
+.heart-ring-wrap{position:relative;width:90px;height:90px;flex-shrink:0}
+.heart-ring-wrap svg{width:90px;height:90px;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:rgba(255,45,85,.15);stroke-width:6}
+.ring-fill{fill:none;stroke:var(--red);stroke-width:6;stroke-linecap:round;stroke-dasharray:245;transition:stroke-dashoffset 1s ease}
+.ring-fill.ring-anim{animation:ring-pulse 1s ease-in-out infinite alternate}
+@keyframes ring-pulse{to{filter:drop-shadow(0 0 4px var(--red))}}
+.heart-center{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;
+}
+.heart-val{font-family:var(--mono);font-size:1.4rem;font-weight:700;color:var(--red);line-height:1}
+.heart-unit{font-family:var(--mono);font-size:.5rem;color:rgba(255,45,85,.7);letter-spacing:.05em;margin-top:1px}
+.heart-icon{font-size:.7rem;margin-top:2px;animation:heartbeat 1s ease-in-out infinite}
+@keyframes heartbeat{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+.heart-info{flex:1}
+.vital-name{font-size:.6rem;font-weight:700;letter-spacing:.12em;color:var(--text2);text-transform:uppercase;font-family:var(--mono)}
+.vital-status{font-size:1rem;font-weight:700;margin:4px 0 2px}
+.vital-range{font-size:.58rem;color:var(--text3);font-family:var(--mono)}
+.vital-ecg{margin-top:8px;height:28px;overflow:hidden}
+.ecg-svg{width:100%;height:28px}
+.ecg-line{fill:none;stroke:var(--red);stroke-width:1.5;stroke-linecap:round}
+.ecg-line{stroke-dasharray:400;animation:ecg-draw 2s linear infinite}
+@keyframes ecg-draw{from{stroke-dashoffset:400}to{stroke-dashoffset:-400}}
+
+/* Vitals grid */
+.vitals-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.vital-mini{
+  background:var(--bg2);border:1px solid var(--border);border-radius:14px;
+  padding:14px;position:relative;overflow:hidden;
+}
+.vm-icon{font-size:1.2rem;margin-bottom:6px}
+.vm-val{font-family:var(--mono);font-size:1.25rem;font-weight:700;line-height:1}
+.vm-unit{font-family:var(--mono);font-size:.52rem;color:var(--text3);margin-left:2px}
+.vm-label{font-size:.58rem;color:var(--text2);margin-top:3px;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.vm-bar{
+  position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:0 0 14px 14px;
+}
+.vm-trend{
+  position:absolute;top:10px;right:10px;
+  font-family:var(--mono);font-size:.58rem;
+}
+.vm-trend.up{color:var(--red)}
+.vm-trend.down{color:var(--green)}
+.vm-trend.norm{color:var(--cyan)}
+
+/* Activity ring */
+.activity-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:16px;
+  padding:16px;margin-bottom:12px;
+}
+.activity-top{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.activity-rings{position:relative;width:80px;height:80px;flex-shrink:0}
+.activity-rings svg{width:80px;height:80px}
+.a-ring{fill:none;stroke-width:7;stroke-linecap:round}
+.a-ring-bg{opacity:.15}
+.activity-labels{flex:1}
+.al-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.al-dot{width:8px;height:8px;border-radius:50%;margin-right:6px;flex-shrink:0}
+.al-name{font-family:var(--mono);font-size:.6rem;color:var(--text2);text-transform:uppercase;letter-spacing:.06em}
+.al-val{font-family:var(--mono);font-size:.7rem;font-weight:700}
+.stats-row{display:flex;gap:0}
+.stat-item{flex:1;text-align:center;padding:8px 4px;border-right:1px solid var(--border)}
+.stat-item:last-child{border-right:none}
+.stat-val{font-family:var(--mono);font-size:.9rem;font-weight:700;color:var(--cyan)}
+.stat-lbl{font-size:.55rem;color:var(--text3);font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase;margin-top:2px}
+
+/* Health score */
+.score-card{
+  background:linear-gradient(135deg,var(--bg3),var(--bg2));
+  border:1px solid rgba(0,212,255,.25);border-radius:16px;
+  padding:16px;margin-bottom:12px;display:flex;align-items:center;gap:14px;
+}
+.score-circle{
+  position:relative;width:70px;height:70px;flex-shrink:0;
+}
+.score-circle svg{width:70px;height:70px}
+.score-num{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:1.1rem;font-weight:700;color:var(--cyan);
+}
+.score-info h3{font-size:1rem;font-weight:700;margin-bottom:2px}
+.score-info p{font-size:.68rem;color:var(--text2);line-height:1.5}
+.score-grade{
+  font-family:var(--mono);font-size:.6rem;font-weight:700;letter-spacing:.1em;
+  color:var(--cyan);background:var(--cyan-dim);border:1px solid var(--border2);
+  padding:3px 8px;border-radius:4px;margin-top:6px;display:inline-block;
+}
+
+/* Alerts */
+.alert-item{
+  display:flex;align-items:flex-start;gap:10px;padding:12px;
+  background:var(--bg3);border-radius:10px;margin-bottom:8px;
+  border-left:3px solid var(--amber);
+}
+.alert-item.critical{border-left-color:var(--red);background:var(--red-dim)}
+.alert-item.ok{border-left-color:var(--green);background:var(--green-dim)}
+.alert-icon{font-size:1rem;flex-shrink:0;margin-top:1px}
+.alert-text p{font-size:.72rem;font-weight:600}
+.alert-text span{font-size:.62rem;color:var(--text2)}
+
+/* ═══ VIEW: AI CHECKER ═══ */
+.ai-header{
+  background:linear-gradient(135deg,var(--bg3),rgba(179,136,255,.1));
+  border:1px solid rgba(179,136,255,.25);border-radius:16px;
+  padding:16px;margin-bottom:14px;
+}
+.ai-title{font-size:1.1rem;font-weight:700;margin-bottom:4px}
+.ai-title span{color:var(--purple)}
+.ai-sub{font-size:.7rem;color:var(--text2);line-height:1.5}
+
+.symptom-input-wrap{position:relative;margin-bottom:12px}
+.symptom-input{
+  width:100%;background:var(--bg3);border:1px solid var(--border2);
+  border-radius:12px;padding:14px 50px 14px 14px;
+  color:var(--text);font-family:var(--font);font-size:.85rem;
+  outline:none;resize:none;min-height:100px;
+  transition:border-color .2s,box-shadow .2s;
+}
+.symptom-input:focus{border-color:var(--purple);box-shadow:0 0 0 2px rgba(179,136,255,.15)}
+.symptom-input::placeholder{color:var(--text3)}
+.send-btn{
+  position:absolute;bottom:10px;right:10px;
+  width:36px;height:36px;border-radius:50%;border:none;cursor:pointer;
+  background:linear-gradient(135deg,var(--purple),var(--cyan));
+  display:flex;align-items:center;justify-content:center;
+  font-size:1rem;transition:all .2s;
+}
+.send-btn:active{transform:scale(.92)}
+.send-btn:disabled{opacity:.4;cursor:not-allowed}
+
+.quick-symptoms{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.qs-chip{
+  background:var(--bg3);border:1px solid var(--border);border-radius:20px;
+  padding:5px 12px;font-size:.65rem;color:var(--text2);cursor:pointer;
+  transition:all .2s;font-family:var(--mono);letter-spacing:.04em;
+}
+.qs-chip:active{background:var(--purple-dim);border-color:var(--purple);color:var(--purple)}
+
+.ai-key-banner{
+  background:var(--amber-dim);border:1px solid rgba(255,170,0,.3);border-radius:10px;
+  padding:12px;margin-bottom:12px;display:flex;align-items:flex-start;gap:8px;
+}
+.akb-icon{font-size:1rem;flex-shrink:0}
+.akb-text p{font-size:.72rem;font-weight:600;color:var(--amber);margin-bottom:2px}
+.akb-text span{font-size:.62rem;color:var(--text2)}
+.akb-link{color:var(--cyan);cursor:pointer;text-decoration:underline;font-family:var(--mono)}
+
+/* AI response */
+.ai-response{
+  background:var(--bg2);border:1px solid rgba(179,136,255,.2);border-radius:16px;
+  overflow:hidden;margin-bottom:12px;
+}
+.air-header{
+  background:linear-gradient(135deg,rgba(179,136,255,.15),rgba(0,212,255,.08));
+  padding:12px 14px;display:flex;align-items:center;gap:8px;
+  border-bottom:1px solid var(--border);
+}
+.air-avatar{
+  width:30px;height:30px;border-radius:50%;
+  background:linear-gradient(135deg,var(--purple),var(--cyan));
+  display:flex;align-items:center;justify-content:center;font-size:.8rem;
+  flex-shrink:0;
+}
+.air-name{font-family:var(--mono);font-size:.68rem;font-weight:700;color:var(--purple)}
+.air-tag{
+  font-family:var(--mono);font-size:.52rem;color:var(--text3);
+  background:var(--bg3);padding:2px 6px;border-radius:3px;margin-left:auto;
+}
+.air-body{padding:14px;font-size:.78rem;line-height:1.7;color:var(--text)}
+.air-body strong{color:var(--cyan);font-weight:700}
+.air-body .r-section{margin-bottom:10px}
+.air-body .r-label{
+  font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--purple);margin-bottom:4px;display:flex;align-items:center;gap:4px;
+}
+.air-body .r-label::before{content:'';flex:1;height:1px;background:rgba(179,136,255,.2)}
+.severity-bar{
+  display:flex;align-items:center;gap:8px;padding:10px;
+  background:var(--bg3);border-radius:8px;margin-bottom:10px;
+}
+.sev-dots{display:flex;gap:3px}
+.sev-dot{width:8px;height:8px;border-radius:50%;background:var(--border)}
+.sev-dot.active-low{background:var(--green)}
+.sev-dot.active-med{background:var(--amber)}
+.sev-dot.active-high{background:var(--red)}
+.sev-label{font-family:var(--mono);font-size:.65rem;font-weight:700}
+.disclaimer{
+  padding:10px 14px;background:rgba(255,170,0,.05);
+  border-top:1px solid var(--border);
+  font-size:.58rem;color:var(--text3);font-family:var(--mono);line-height:1.5;
+}
+
+/* Loading */
+.ai-loading{
+  display:flex;align-items:center;gap:10px;padding:14px;
+}
+.typing-dots{display:flex;gap:4px;align-items:center}
+.typing-dots span{
+  width:6px;height:6px;border-radius:50%;background:var(--purple);
+  animation:typing .8s ease-in-out infinite;
+}
+.typing-dots span:nth-child(2){animation-delay:.15s}
+.typing-dots span:nth-child(3){animation-delay:.3s}
+@keyframes typing{0%,80%,100%{transform:scale(.8);opacity:.4}40%{transform:scale(1.2);opacity:1}}
+.loading-text{font-family:var(--mono);font-size:.68rem;color:var(--text2)}
+
+/* ═══ VIEW: HISTORY ═══ */
+.period-tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:4px}
+.period-tabs::-webkit-scrollbar{display:none}
+.period-tab{
+  background:var(--bg3);border:1px solid var(--border);border-radius:20px;
+  padding:5px 14px;font-family:var(--mono);font-size:.62rem;color:var(--text2);
+  cursor:pointer;white-space:nowrap;transition:all .2s;flex-shrink:0;
+}
+.period-tab.active{background:var(--cyan-dim);border-color:var(--cyan);color:var(--cyan)}
+
+.chart-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:16px;
+  padding:14px;margin-bottom:12px;
+}
+.chart-title{font-family:var(--mono);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text2);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.chart-title::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+.chart-title.red{color:var(--red)}
+.chart-title.cyan{color:var(--cyan)}
+.chart-title.green{color:var(--green)}
+.chart-title.amber{color:var(--amber)}
+.chart-wrap{width:100%;overflow:hidden;border-radius:8px}
+.chart-svg{width:100%;display:block}
+.chart-area{fill:url(#chartGrad);opacity:.3}
+.chart-line{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chart-dot{transition:r .2s}
+.chart-axis{fill:none;stroke:var(--border);stroke-width:1}
+.chart-label{font-family:var(--mono);font-size:8px;fill:var(--text3)}
+.chart-val-label{font-family:var(--mono);font-size:8px;fill:var(--cyan);font-weight:700}
+
+.stats-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.ss-item{background:var(--bg3);border-radius:8px;padding:8px;text-align:center}
+.ss-val{font-family:var(--mono);font-size:.85rem;font-weight:700}
+.ss-lbl{font-size:.55rem;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+
+/* ═══ VIEW: EMERGENCY ═══ */
+.sos-btn{
+  width:100%;border-radius:20px;border:none;cursor:pointer;
+  padding:20px;margin-bottom:14px;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,rgba(255,45,85,.2),rgba(255,45,85,.05));
+  border:2px solid var(--red);
+  transition:all .18s;
+}
+.sos-btn:active{transform:scale(.97)}
+.sos-inner{display:flex;align-items:center;gap:14px}
+.sos-icon{
+  width:56px;height:56px;border-radius:50%;
+  background:var(--red);display:flex;align-items:center;justify-content:center;
+  font-size:1.5rem;flex-shrink:0;
+  animation:sos-pulse 2s ease-in-out infinite;
+  box-shadow:0 0 20px rgba(255,45,85,.4);
+}
+@keyframes sos-pulse{0%,100%{box-shadow:0 0 20px rgba(255,45,85,.4)}50%{box-shadow:0 0 35px rgba(255,45,85,.7),0 0 60px rgba(255,45,85,.2)}}
+.sos-text h3{font-size:1.1rem;font-weight:800;color:var(--red);letter-spacing:.02em}
+.sos-text p{font-size:.68rem;color:var(--text2);margin-top:2px}
+
+.contact-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.contact-item{
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  padding:12px 14px;display:flex;align-items:center;gap:10px;
+}
+.contact-avatar{
+  width:38px;height:38px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:1rem;flex-shrink:0;
+}
+.contact-info{flex:1}
+.contact-name{font-size:.82rem;font-weight:600}
+.contact-rel{font-size:.62rem;color:var(--text3);font-family:var(--mono);margin-top:1px}
+.call-btn{
+  background:var(--green-dim);border:1px solid var(--green);border-radius:20px;
+  padding:6px 14px;font-family:var(--mono);font-size:.62rem;color:var(--green);
+  cursor:pointer;transition:all .18s;
+}
+.call-btn:active{background:var(--green);color:#000}
+
+.first-aid-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.fa-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  padding:12px;cursor:pointer;transition:all .2s;text-align:center;
+}
+.fa-card:active{border-color:var(--cyan);background:var(--cyan-dim)}
+.fa-icon{font-size:1.4rem;margin-bottom:6px;display:block}
+.fa-name{font-size:.65rem;font-weight:600;color:var(--text)}
+.fa-sub{font-size:.58rem;color:var(--text3);font-family:var(--mono);margin-top:2px}
+
+/* ═══ VIEW: SETTINGS ═══ */
+.profile-head{
+  background:var(--bg2);border:1px solid var(--border);border-radius:16px;
+  padding:16px;margin-bottom:14px;display:flex;align-items:center;gap:14px;
+}
+.profile-avatar{
+  width:60px;height:60px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,var(--cyan),var(--purple));
+  display:flex;align-items:center;justify-content:center;font-size:1.5rem;
+  box-shadow:0 0 20px rgba(0,212,255,.3);
+}
+.profile-details h3{font-size:1rem;font-weight:700}
+.profile-details p{font-size:.68rem;color:var(--text2);font-family:var(--mono);margin-top:2px}
+.profile-badge{
+  display:inline-block;background:var(--cyan-dim);border:1px solid var(--border2);
+  border-radius:4px;padding:2px 7px;font-family:var(--mono);font-size:.55rem;
+  color:var(--cyan);letter-spacing:.06em;margin-top:4px;
+}
+
+.settings-section{margin-bottom:16px}
+.settings-label{font-family:var(--mono);font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:8px;padding-left:2px}
+.settings-group{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.setting-row{
+  display:flex;align-items:center;gap:10px;padding:13px 14px;
+  border-bottom:1px solid var(--border);transition:background .18s;cursor:pointer;
+}
+.setting-row:last-child{border-bottom:none}
+.setting-row:active{background:var(--bg3)}
+.setting-icon{font-size:1rem;flex-shrink:0;width:24px;text-align:center}
+.setting-info{flex:1}
+.setting-info p{font-size:.8rem;font-weight:500}
+.setting-info span{font-size:.62rem;color:var(--text3);font-family:var(--mono)}
+.setting-val{font-family:var(--mono);font-size:.68rem;color:var(--cyan)}
+.setting-arrow{color:var(--text3);font-size:.7rem}
+.toggle{
+  width:44px;height:24px;border-radius:12px;background:var(--bg4);
+  border:1px solid var(--border);position:relative;cursor:pointer;transition:all .3s;
+}
+.toggle.on{background:var(--cyan);border-color:var(--cyan)}
+.toggle::after{
+  content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;
+  border-radius:50%;background:#fff;transition:transform .3s;
+}
+.toggle.on::after{transform:translateX(20px)}
+
+/* API key input */
+.api-input-wrap{padding:13px 14px}
+.api-input{
+  width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;
+  padding:9px 12px;color:var(--text);font-family:var(--mono);font-size:.72rem;
+  outline:none;transition:border-color .2s;
+}
+.api-input:focus{border-color:var(--cyan)}
+.api-input::placeholder{color:var(--text3)}
+.api-save-btn{
+  width:100%;margin-top:8px;padding:9px;background:var(--cyan-dim);
+  border:1px solid var(--cyan);border-radius:8px;color:var(--cyan);
+  font-family:var(--mono);font-size:.68rem;font-weight:700;cursor:pointer;
+  letter-spacing:.06em;transition:all .18s;
+}
+.api-save-btn:active{background:var(--cyan);color:#000}
+
+/* ═══ MODAL / SHEET ═══ */
+.sheet-backdrop{
+  position:fixed;inset:0;z-index:300;background:rgba(5,10,20,.85);
+  backdrop-filter:blur(6px);display:none;align-items:flex-end;
+}
+.sheet-backdrop.open{display:flex}
+.sheet{
+  background:var(--bg2);border:1px solid var(--border2);border-radius:24px 24px 0 0;
+  width:100%;max-height:85vh;overflow-y:auto;padding:16px 16px calc(16px + var(--safe-bottom));
+  animation:sheet-up .3s cubic-bezier(.22,1,.36,1);
+}
+@keyframes sheet-up{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.sheet-handle{
+  width:40px;height:4px;border-radius:2px;background:var(--border2);
+  margin:0 auto 16px;
+}
+.sheet-title{font-size:1.1rem;font-weight:700;margin-bottom:14px;padding-left:2px}
+.fa-step{
+  display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);
+}
+.fa-step:last-child{border-bottom:none}
+.step-num{
+  width:24px;height:24px;border-radius:50%;background:var(--cyan-dim);border:1px solid var(--cyan);
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:.65rem;
+  color:var(--cyan);flex-shrink:0;font-weight:700;
+}
+.step-text{font-size:.78rem;line-height:1.6;color:var(--text)}
+.step-text strong{color:var(--cyan)}
+
+/* ═══ NOTIFY BADGE ═══ */
+.notif-badge{
+  position:absolute;top:6px;right:20%;
+  width:8px;height:8px;border-radius:50%;background:var(--red);
+  border:2px solid var(--bg);
+  animation:notif-pulse 2s ease-in-out infinite;
+}
+@keyframes notif-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,45,85,.5)}50%{box-shadow:0 0 0 4px rgba(255,45,85,0)}}
+
+/* ═══ MISC ═══ */
+.btn-full{
+  width:100%;padding:14px;border:none;border-radius:12px;cursor:pointer;
+  font-family:var(--font);font-size:.85rem;font-weight:600;
+  transition:all .18s;margin-bottom:10px;
+}
+.btn-cyan{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000}
+.btn-cyan:active{opacity:.85;transform:scale(.98)}
+.btn-outline{background:transparent;border:1px solid var(--border2);color:var(--text2)}
+.btn-outline:active{background:var(--bg3)}
+
+.tag{
+  display:inline-block;border-radius:4px;padding:2px 7px;
+  font-family:var(--mono);font-size:.55rem;letter-spacing:.06em;font-weight:700;
+}
+.tag-red{background:var(--red-dim);color:var(--red);border:1px solid rgba(255,45,85,.3)}
+.tag-green{background:var(--green-dim);color:var(--green);border:1px solid rgba(0,230,118,.3)}
+.tag-amber{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(255,170,0,.3)}
+.tag-cyan{background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(0,212,255,.3)}
+</style>
+</head>
+<body>
+<div class="bg-mesh"></div>
+<div class="grid-lines"></div>
+
+<!-- STATUS BAR -->
+<div class="status-bar">
+  <div class="status-left">
+    <span class="app-logo">VitalAI</span>
+    <span class="ai-badge">GEMINI</span>
+  </div>
+  <div class="status-right">
+    <div class="signal-icon"><span></span><span></span><span></span><span></span></div>
+    <span class="status-time" id="statusTime">--:--</span>
+  </div>
+</div>
+
+<!-- MAIN SCROLL -->
+<div class="app-scroll" id="appScroll">
+
+  <!-- VIEW: DASHBOARD -->
+  <div class="view active" id="view-dashboard">
+    <div class="greeting">
+      <div class="greeting-sub">GOOD MORNING</div>
+      <div class="greeting-name">How are you, <span id="userName">Hannan</span>?</div>
+    </div>
+
+    <!-- Heart Rate Card -->
+    <div class="heart-card">
+      <div class="heart-ring-wrap">
+        <svg viewBox="0 0 90 90">
+          <circle class="ring-bg" cx="45" cy="45" r="39"/>
+          <circle class="ring-fill ring-anim" id="heartRing" cx="45" cy="45" r="39" stroke-dashoffset="80"/>
+        </svg>
+        <div class="heart-center">
+          <div class="heart-val" id="heartVal">72</div>
+          <div class="heart-unit">BPM</div>
+          <div class="heart-icon">❤️</div>
+        </div>
+      </div>
+      <div class="heart-info">
+        <div class="vital-name">Heart Rate</div>
+        <div class="vital-status" id="heartStatus">Normal</div>
+        <div class="vital-range">Resting: 60–100 bpm</div>
+        <div class="vital-ecg">
+          <svg class="ecg-svg" viewBox="0 0 200 28" preserveAspectRatio="none">
+            <polyline class="ecg-line" points="0,14 20,14 25,14 30,4 35,22 40,14 50,14 55,14 60,4 65,22 70,14 90,14 95,14 100,4 105,22 110,14 130,14 135,14 140,4 145,22 150,14 170,14 175,14 180,4 185,22 190,14 200,14"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vitals Grid -->
+    <div class="vitals-grid">
+      <div class="vital-mini">
+        <div class="vm-icon">🫁</div>
+        <div><span class="vm-val" id="spo2Val">98</span><span class="vm-unit">%</span></div>
+        <div class="vm-label">SpO₂</div>
+        <div class="vm-trend norm" id="spo2Trend">→ Norm</div>
+        <div class="vm-bar" style="background:linear-gradient(90deg,var(--cyan),var(--cyan2));width:98%"></div>
+      </div>
+      <div class="vital-mini">
+        <div class="vm-icon">🩸</div>
+        <div><span class="vm-val" id="bpVal">120/80</span></div>
+        <div class="vm-label">Blood Press.</div>
+        <div class="vm-trend norm" id="bpTrend">→ Norm</div>
+        <div class="vm-bar" style="background:linear-gradient(90deg,var(--purple),var(--cyan));width:75%"></div>
+      </div>
+      <div class="vital-mini">
+        <div class="vm-icon">🌡️</div>
+        <div><span class="vm-val" id="tempVal">36.6</span><span class="vm-unit">°C</span></div>
+        <div class="vm-label">Temperature</div>
+        <div class="vm-trend norm" id="tempTrend">→ Norm</div>
+        <div class="vm-bar" style="background:linear-gradient(90deg,var(--amber),var(--red));width:60%"></div>
+      </div>
+      <div class="vital-mini">
+        <div class="vm-icon">💤</div>
+        <div><span class="vm-val" id="sleepVal">7.4</span><span class="vm-unit">hr</span></div>
+        <div class="vm-label">Sleep</div>
+        <div class="vm-trend norm" id="sleepTrend">→ Good</div>
+        <div class="vm-bar" style="background:linear-gradient(90deg,var(--purple),var(--cyan2));width:74%"></div>
+      </div>
+    </div>
+
+    <!-- Activity Rings -->
+    <div class="activity-card">
+      <div class="sec-header"><div class="sec-title">Activity Today</div><div class="sec-time" id="actDate">---</div></div>
+      <div class="activity-top">
+        <div class="activity-rings">
+          <svg viewBox="0 0 80 80">
+            <circle class="a-ring a-ring-bg" cx="40" cy="40" r="34" stroke="var(--red)" fill="none"/>
+            <circle class="a-ring" cx="40" cy="40" r="34" stroke="var(--red)" fill="none" stroke-dasharray="213" id="moveRing" stroke-dashoffset="64" transform="rotate(-90 40 40)"/>
+            <circle class="a-ring a-ring-bg" cx="40" cy="40" r="26" stroke="var(--green)" fill="none"/>
+            <circle class="a-ring" cx="40" cy="40" r="26" stroke="var(--green)" fill="none" stroke-dasharray="163" id="exerciseRing" stroke-dashoffset="49" transform="rotate(-90 40 40)"/>
+            <circle class="a-ring a-ring-bg" cx="40" cy="40" r="18" stroke="var(--cyan)" fill="none"/>
+            <circle class="a-ring" cx="40" cy="40" r="18" stroke="var(--cyan)" fill="none" stroke-dasharray="113" id="standRing" stroke-dashoffset="28" transform="rotate(-90 40 40)"/>
+          </svg>
+        </div>
+        <div class="activity-labels">
+          <div class="al-row">
+            <div style="display:flex;align-items:center"><div class="al-dot" style="background:var(--red)"></div><div class="al-name">Move</div></div>
+            <div class="al-val" style="color:var(--red)" id="moveVal">420 / 500 kcal</div>
+          </div>
+          <div class="al-row">
+            <div style="display:flex;align-items:center"><div class="al-dot" style="background:var(--green)"></div><div class="al-name">Exercise</div></div>
+            <div class="al-val" style="color:var(--green)" id="exerciseVal">24 / 30 min</div>
+          </div>
+          <div class="al-row">
+            <div style="display:flex;align-items:center"><div class="al-dot" style="background:var(--cyan)"></div><div class="al-name">Stand</div></div>
+            <div class="al-val" style="color:var(--cyan)" id="standVal">9 / 12 hrs</div>
+          </div>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-item"><div class="stat-val" id="stepsVal">8,420</div><div class="stat-lbl">Steps</div></div>
+        <div class="stat-item"><div class="stat-val" id="distVal">5.2</div><div class="stat-lbl">km</div></div>
+        <div class="stat-item"><div class="stat-val" id="caloriesVal">420</div><div class="stat-lbl">kcal</div></div>
+      </div>
+    </div>
+
+    <!-- Health Score -->
+    <div class="score-card">
+      <div class="score-circle">
+        <svg viewBox="0 0 70 70">
+          <defs>
+            <linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="var(--cyan)"/>
+              <stop offset="100%" stop-color="var(--purple)"/>
+            </linearGradient>
+          </defs>
+          <circle fill="none" stroke="rgba(0,212,255,.1)" stroke-width="6" cx="35" cy="35" r="29"/>
+          <circle fill="none" stroke="url(#scoreGrad)" stroke-width="6" cx="35" cy="35" r="29" stroke-dasharray="182" stroke-dashoffset="36" stroke-linecap="round" transform="rotate(-90 35 35)"/>
+        </svg>
+        <div class="score-num">82</div>
+      </div>
+      <div class="score-info">
+        <h3>Health Score <span class="tag tag-green">Good</span></h3>
+        <p>Your vitals are within healthy ranges. Keep up the good hydration and activity levels.</p>
+        <span class="score-grade">▲ +4 from last week</span>
+      </div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="sec-header"><div class="sec-title">Health Alerts</div></div>
+    <div id="alertsList">
+      <div class="alert-item ok">
+        <div class="alert-icon">✅</div>
+        <div class="alert-text"><p>Blood oxygen normal</p><span>SpO₂ 98% — excellent levels</span></div>
+      </div>
+      <div class="alert-item">
+        <div class="alert-icon">💧</div>
+        <div class="alert-text"><p>Hydration reminder</p><span>You're 200ml short of daily goal</span></div>
+      </div>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- VIEW: AI CHECKER -->
+  <div class="view" id="view-ai">
+    <div class="ai-header">
+      <div class="ai-title">AI <span>Symptom</span> Checker</div>
+      <div class="ai-sub">Describe your symptoms and get instant AI-powered analysis, emergency actions, and medication guidance powered by Gemini.</div>
+    </div>
+
+    <div class="ai-key-banner" id="apiKeyBanner">
+      <div class="akb-icon">🔑</div>
+      <div class="akb-text">
+        <p>Gemini API Key Required</p>
+        <span>Go to <span class="akb-link" onclick="navigateTo('settings')">Settings → AI Configuration</span> and paste your free Gemini API key to enable AI analysis.</span>
+      </div>
+    </div>
+
+    <div class="sec-header"><div class="sec-title">Quick Symptoms</div></div>
+    <div class="quick-symptoms">
+      <div class="qs-chip" onclick="addSymptom('Chest pain')">💔 Chest pain</div>
+      <div class="qs-chip" onclick="addSymptom('Shortness of breath')">😮‍💨 Breathless</div>
+      <div class="qs-chip" onclick="addSymptom('Severe headache')">🤕 Headache</div>
+      <div class="qs-chip" onclick="addSymptom('High fever 39°C')">🌡️ High fever</div>
+      <div class="qs-chip" onclick="addSymptom('Dizziness and nausea')">🌀 Dizziness</div>
+      <div class="qs-chip" onclick="addSymptom('Rapid heart rate 130bpm')">💗 Palpitations</div>
+      <div class="qs-chip" onclick="addSymptom('Severe abdominal pain')">🫃 Abdominal pain</div>
+      <div class="qs-chip" onclick="addSymptom('Allergic reaction, swelling')">🤧 Allergic reaction</div>
+    </div>
+
+    <div class="sec-header"><div class="sec-title">Describe Symptoms</div></div>
+    <div class="symptom-input-wrap">
+      <textarea class="symptom-input" id="symptomInput" placeholder="e.g. I have chest pain radiating to my left arm, with shortness of breath and cold sweats since 20 minutes ago...&#10;&#10;Tip: include duration, intensity (1-10), and any relevant history." rows="5"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="analyzeSymptoms()">🔍</button>
+    </div>
+
+    <div id="aiResponseArea"></div>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- VIEW: HISTORY -->
+  <div class="view" id="view-history">
+    <div class="sec-header" style="margin-bottom:10px"><div class="sec-title">Health History</div></div>
+    <div class="period-tabs">
+      <div class="period-tab active" onclick="setPeriod(this,'24h')">24 Hours</div>
+      <div class="period-tab" onclick="setPeriod(this,'7d')">7 Days</div>
+      <div class="period-tab" onclick="setPeriod(this,'30d')">30 Days</div>
+      <div class="period-tab" onclick="setPeriod(this,'3m')">3 Months</div>
+    </div>
+
+    <!-- Heart Rate Chart -->
+    <div class="chart-card">
+      <div class="chart-title red">Heart Rate (bpm)</div>
+      <div class="chart-wrap"><canvas id="hrChart" height="100"></canvas></div>
+      <div class="stats-summary">
+        <div class="ss-item"><div class="ss-val" style="color:var(--red)" id="hrAvg">71</div><div class="ss-lbl">Avg</div></div>
+        <div class="ss-item"><div class="ss-val" style="color:var(--green)" id="hrMin">58</div><div class="ss-lbl">Min</div></div>
+        <div class="ss-item"><div class="ss-val" style="color:var(--amber)" id="hrMax">94</div><div class="ss-lbl">Max</div></div>
+      </div>
+    </div>
+
+    <!-- SpO2 Chart -->
+    <div class="chart-card">
+      <div class="chart-title cyan">Blood Oxygen SpO₂ (%)</div>
+      <div class="chart-wrap"><canvas id="spo2Chart" height="80"></canvas></div>
+      <div class="stats-summary">
+        <div class="ss-item"><div class="ss-val" style="color:var(--cyan)" id="spo2Avg">97.8</div><div class="ss-lbl">Avg</div></div>
+        <div class="ss-item"><div class="ss-val" style="color:var(--green)" id="spo2Min">95</div><div class="ss-lbl">Min</div></div>
+        <div class="ss-item"><div class="ss-val" style="color:var(--amber)" id="spo2Max">99</div><div class="ss-lbl">Max</div></div>
+      </div>
+    </div>
+
+    <!-- Steps Chart -->
+    <div class="chart-card">
+      <div class="chart-title green">Steps</div>
+      <div class="chart-wrap"><canvas id="stepsChart" height="90"></canvas></div>
+      <div class="stats-summary">
+        <div class="ss-item"><div class="ss-val" style="color:var(--green)" id="stepsAvg">8,200</div><div class="ss-lbl">Avg</div></div>
+        <div class="ss-item"><div class="ss-val" style="color:var(--red)" id="stepsMin">3,100</div><div class="ss-lbl">Min</div></div>
+        <div class="ss-item"><div class="ss-val" style="color:var(--amber)" id="stepsMax">14,500</div><div class="ss-lbl">Max</div></div>
+      </div>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- VIEW: EMERGENCY -->
+  <div class="view" id="view-emergency">
+    <div class="sec-header"><div class="sec-title">Emergency</div></div>
+
+    <button class="sos-btn" onclick="triggerSOS()">
+      <div class="sos-inner">
+        <div class="sos-icon">🆘</div>
+        <div class="sos-text">
+          <h3>EMERGENCY SOS</h3>
+          <p>Tap to call emergency services and alert contacts</p>
+        </div>
+      </div>
+    </button>
+
+    <div class="sec-header"><div class="sec-title">Emergency Contacts</div></div>
+    <div class="contact-list">
+      <div class="contact-item">
+        <div class="contact-avatar" style="background:linear-gradient(135deg,#ff6b6b,#ee5a24)">👩‍⚕️</div>
+        <div class="contact-info"><div class="contact-name">Dr. Sarah Johnson</div><div class="contact-rel">Primary Physician · +1 555-0192</div></div>
+        <div class="call-btn" onclick="simulateCall('Dr. Sarah Johnson')">📞 Call</div>
+      </div>
+      <div class="contact-item">
+        <div class="contact-avatar" style="background:linear-gradient(135deg,#a29bfe,#6c5ce7)">👨‍👩‍👦</div>
+        <div class="contact-info"><div class="contact-name">Mom</div><div class="contact-rel">Family · +1 555-0143</div></div>
+        <div class="call-btn" onclick="simulateCall('Mom')">📞 Call</div>
+      </div>
+      <div class="contact-item">
+        <div class="contact-avatar" style="background:linear-gradient(135deg,#00b894,#00cec9)">🏥</div>
+        <div class="contact-info"><div class="contact-name">City Hospital</div><div class="contact-rel">Emergency Dept · 911</div></div>
+        <div class="call-btn" onclick="simulateCall('Emergency Services')">📞 Call</div>
+      </div>
+    </div>
+
+    <div class="sec-header"><div class="sec-title">First Aid Guides</div></div>
+    <div class="first-aid-grid">
+      <div class="fa-card" onclick="openFirstAid('cpr')"><span class="fa-icon">🫀</span><div class="fa-name">CPR</div><div class="fa-sub">Step-by-step guide</div></div>
+      <div class="fa-card" onclick="openFirstAid('choking')"><span class="fa-icon">🤧</span><div class="fa-name">Choking</div><div class="fa-sub">Heimlich maneuver</div></div>
+      <div class="fa-card" onclick="openFirstAid('stroke')"><span class="fa-icon">🧠</span><div class="fa-name">Stroke</div><div class="fa-sub">FAST recognition</div></div>
+      <div class="fa-card" onclick="openFirstAid('bleeding')"><span class="fa-icon">🩹</span><div class="fa-name">Bleeding</div><div class="fa-sub">Wound management</div></div>
+      <div class="fa-card" onclick="openFirstAid('burns')"><span class="fa-icon">🔥</span><div class="fa-name">Burns</div><div class="fa-sub">Treatment protocol</div></div>
+      <div class="fa-card" onclick="openFirstAid('fracture')"><span class="fa-icon">🦴</span><div class="fa-name">Fracture</div><div class="fa-sub">Immobilization</div></div>
+    </div>
+
+    <button class="btn-full btn-outline" onclick="navigateTo('ai')">🤖 Ask AI for Emergency Guidance</button>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- VIEW: SETTINGS -->
+  <div class="view" id="view-settings">
+    <div class="profile-head">
+      <div class="profile-avatar">👤</div>
+      <div class="profile-details">
+        <h3 id="profileName">Syed Hannan</h3>
+        <p>Age: 23 · Blood: B+ · 60kg</p>
+        <span class="profile-badge">PATIENT ID: VM-20481</span>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-label">AI Configuration</div>
+      <div class="settings-group">
+        <div class="api-input-wrap">
+          <div style="font-size:.7rem;color:var(--text2);margin-bottom:6px">Gemini API Key <span style="color:var(--text3);font-size:.58rem">(free at aistudio.google.com)</span></div>
+          <input class="api-input" id="apiKeyInput" type="password" placeholder="AIzaSyBC2FmemkPlqPzxfb6aQh7hDhfcUy2EnYE"/>
+          <button class="api-save-btn" onclick="saveApiKey()">SAVE KEY</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-label">Profile</div>
+      <div class="settings-group">
+        <div class="setting-row"><div class="setting-icon">👤</div><div class="setting-info"><p>Name</p><span>Syed Hannan</span></div><div class="setting-val">Edit →</div></div>
+        <div class="setting-row"><div class="setting-icon">🩸</div><div class="setting-info"><p>Blood Type</p><span>B Positive</span></div><div class="setting-val">B+ →</div></div>
+        <div class="setting-row"><div class="setting-icon">⚖️</div><div class="setting-info"><p>Weight</p><span>65 kg</span></div><div class="setting-val">65kg →</div></div>
+        <div class="setting-row"><div class="setting-icon">📏</div><div class="setting-info"><p>Height</p><span>179 cm</span></div><div class="setting-val">179cm →</div></div>
+        <div class="setting-row"><div class="setting-icon">💊</div><div class="setting-info"><p>Conditions</p><span>Mild hypertension</span></div><div class="setting-val">Edit →</div></div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-label">Notifications</div>
+      <div class="settings-group">
+        <div class="setting-row"><div class="setting-icon">🔔</div><div class="setting-info"><p>Health Alerts</p><span>Critical vitals notifications</span></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+        <div class="setting-row"><div class="setting-icon">💊</div><div class="setting-info"><p>Medication Reminders</p><span>Daily at 8am and 8pm</span></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+        <div class="setting-row"><div class="setting-icon">🏃</div><div class="setting-info"><p>Activity Reminders</p><span>Move if idle 1+ hour</span></div><div class="toggle" onclick="this.classList.toggle('on')"></div></div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-label">Data & Privacy</div>
+      <div class="settings-group">
+        <div class="setting-row"><div class="setting-icon">📊</div><div class="setting-info"><p>Export Health Data</p><span>Download as CSV/JSON</span></div><div class="setting-arrow">›</div></div>
+        <div class="setting-row"><div class="setting-icon">🗑️</div><div class="setting-info"><p>Clear History</p><span>Remove all stored readings</span></div><div class="setting-arrow">›</div></div>
+        <div class="setting-row"><div class="setting-icon">ℹ️</div><div class="setting-info"><p>About VitalAI</p><span>Version 1.0.0 · MIT License</span></div><div class="setting-arrow">›</div></div>
+      </div>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="navigateTo('dashboard')" id="nav-dashboard">
+    <span class="nav-icon">❤️</span>
+    <span class="nav-label">Vitals</span>
+  </button>
+  <button class="nav-btn" onclick="navigateTo('ai')" id="nav-ai">
+    <span class="nav-icon">🤖</span>
+    <span class="nav-label">AI Check</span>
+    <span class="notif-badge"></span>
+  </button>
+  <button class="nav-btn" onclick="navigateTo('history')" id="nav-history">
+    <span class="nav-icon">📈</span>
+    <span class="nav-label">History</span>
+  </button>
+  <button class="nav-btn emergency-nav" onclick="navigateTo('emergency')" id="nav-emergency">
+    <span class="nav-icon">🆘</span>
+    <span class="nav-label">Emergency</span>
+  </button>
+  <button class="nav-btn" onclick="navigateTo('settings')" id="nav-settings">
+    <span class="nav-icon">⚙️</span>
+    <span class="nav-label">Settings</span>
+  </button>
+</nav>
+
+<!-- FIRST AID SHEET -->
+<div class="sheet-backdrop" id="firstAidSheet" onclick="closeSheet()">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheetTitle">CPR Guide</div>
+    <div id="sheetContent"></div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   VITALAAI — COMPLETE APPLICATION SCRIPT
+═══════════════════════════════════════════════ */
+
+// ── STATE ──
+let geminiApiKey = localStorage.getItem('vitalai_key') || '';
+let currentView = 'dashboard';
+let sensorInterval = null;
+let currentPeriod = '24h';
+let hrHistory = [];
+let spo2History = [];
+let stepsHistory = [];
+
+// ── BOOT ──
+window.addEventListener('load', () => {
+  updateClock();
+  setInterval(updateClock, 1000);
+  initSensors();
+  renderCharts();
+  updateDate();
+  if (geminiApiKey) {
+    document.getElementById('apiKeyBanner').style.display = 'none';
+    document.getElementById('apiKeyInput').value = geminiApiKey;
+  }
+  generateHistory();
+  showGreeting();
+});
+
+function showGreeting() {
+  const h = new Date().getHours();
+  const greet = h < 12 ? 'GOOD MORNING' : h < 17 ? 'GOOD AFTERNOON' : 'GOOD EVENING';
+  document.querySelector('.greeting-sub').textContent = greet;
+}
+
+// ── CLOCK ──
+function updateClock() {
+  const now = new Date();
+  document.getElementById('statusTime').textContent =
+    now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', hour12:false});
+}
+
+function updateDate() {
+  const now = new Date();
+  document.getElementById('actDate').textContent =
+    now.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
+}
+
+// ── NAVIGATION ──
+function navigateTo(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  document.getElementById('nav-' + view).classList.add('active');
+  document.getElementById('appScroll').scrollTop = 0;
+  currentView = view;
+  if (view === 'history') renderCharts();
+}
+
+// ── SENSORS (simulated with realistic variation) ──
+const sensorState = {
+  hr: 72, spo2: 98, bp: [120, 80], temp: 36.6, steps: 8420,
+  hrTarget: 72, spo2Target: 98, tempTarget: 36.6,
+};
+
+function initSensors() {
+  sensorInterval = setInterval(tickSensors, 2000);
+  tickSensors();
+}
+
+function tickSensors() {
+  // Drift toward target with noise
+  sensorState.hr += (sensorState.hrTarget - sensorState.hr) * 0.3 + (Math.random() - 0.5) * 3;
+  sensorState.hr = Math.round(Math.max(45, Math.min(160, sensorState.hr)));
+  sensorState.spo2 += (sensorState.spo2Target - sensorState.spo2) * 0.4 + (Math.random() - 0.5) * 0.5;
+  sensorState.spo2 = Math.round(Math.max(90, Math.min(100, sensorState.spo2)) * 10) / 10;
+  sensorState.temp += (sensorState.tempTarget - sensorState.temp) * 0.2 + (Math.random() - 0.5) * 0.05;
+  sensorState.temp = Math.round(sensorState.temp * 10) / 10;
+  sensorState.steps += Math.floor(Math.random() * 8);
+  updateVitalsUI();
+  checkAlerts();
+
+  // Occasionally shift targets
+  if (Math.random() < 0.05) sensorState.hrTarget = 60 + Math.random() * 50;
+  if (Math.random() < 0.03) sensorState.spo2Target = 95 + Math.random() * 5;
+}
+
+function updateVitalsUI() {
+  const hr = sensorState.hr;
+  document.getElementById('heartVal').textContent = hr;
+  const offset = 245 - (hr / 200) * 245;
+  document.getElementById('heartRing').style.strokeDashoffset = offset;
+  document.getElementById('heartStatus').textContent = hr < 60 ? 'Bradycardia' : hr > 100 ? 'Tachycardia' : 'Normal';
+  document.getElementById('heartStatus').style.color = hr < 60 || hr > 100 ? 'var(--amber)' : 'var(--green)';
+
+  document.getElementById('spo2Val').textContent = sensorState.spo2;
+  document.getElementById('bpVal').textContent = sensorState.bp[0] + '/' + sensorState.bp[1];
+  document.getElementById('tempVal').textContent = sensorState.temp;
+  document.getElementById('stepsVal').textContent = sensorState.steps.toLocaleString();
+  document.getElementById('caloriesVal').textContent = Math.round(sensorState.steps * 0.05);
+  document.getElementById('distVal').textContent = (sensorState.steps * 0.00078).toFixed(1);
+
+  const spo2 = sensorState.spo2;
+  document.getElementById('spo2Trend').textContent = spo2 >= 97 ? '→ Norm' : spo2 >= 94 ? '↓ Low' : '↓↓ Critical';
+  document.getElementById('spo2Trend').style.color = spo2 >= 97 ? 'var(--cyan)' : spo2 >= 94 ? 'var(--amber)' : 'var(--red)';
+
+  const temp = sensorState.temp;
+  document.getElementById('tempTrend').textContent = temp >= 38 ? '↑ Fever' : temp >= 37.5 ? '↑ Elevated' : '→ Norm';
+  document.getElementById('tempTrend').style.color = temp >= 38 ? 'var(--red)' : temp >= 37.5 ? 'var(--amber)' : 'var(--cyan)';
+}
+
+function checkAlerts() {
+  const alerts = [];
+  const hr = sensorState.hr;
+  const spo2 = sensorState.spo2;
+  const temp = sensorState.temp;
+
+  if (hr > 110) alerts.push({type:'critical', icon:'⚠️', title:'High heart rate detected', sub:`${hr} bpm — consider resting`});
+  if (hr < 55) alerts.push({type:'critical', icon:'⚠️', title:'Low heart rate detected', sub:`${hr} bpm — monitor closely`});
+  if (spo2 < 95) alerts.push({type:'critical', icon:'🚨', title:'Low blood oxygen!', sub:`SpO₂ ${spo2}% — seek medical attention`});
+  if (temp >= 38.0) alerts.push({type:'critical', icon:'🌡️', title:'Fever detected', sub:`Temperature ${temp}°C — monitor and hydrate`});
+  if (alerts.length === 0) {
+    alerts.push({type:'ok', icon:'✅', title:'All vitals normal', sub:'Heart rate, SpO₂ and temperature within range'});
+    alerts.push({type:'', icon:'💧', title:'Hydration reminder', sub:'Stay hydrated — 200ml remaining today'});
+  }
+
+  const list = document.getElementById('alertsList');
+  list.innerHTML = alerts.map(a => `
+    <div class="alert-item ${a.type}">
+      <div class="alert-icon">${a.icon}</div>
+      <div class="alert-text"><p>${a.title}</p><span>${a.sub}</span></div>
+    </div>
+  `).join('');
+}
+
+// ── HISTORY DATA ──
+function generateHistory() {
+  hrHistory = []; spo2History = []; stepsHistory = [];
+  const now = Date.now();
+  for (let i = 23; i >= 0; i--) {
+    const t = now - i * 3600000;
+    hrHistory.push({t, v: 65 + Math.random() * 25 + (i > 18 ? 10 : 0)});
+    spo2History.push({t, v: 95 + Math.random() * 4});
+    stepsHistory.push({t, v: Math.floor(Math.random() * 1500 + 200)});
+  }
+}
+
+// ── CHARTS (Canvas) ──
+function renderCharts() {
+  drawLineChart('hrChart', hrHistory.map(d => d.v), 'var(--red)', 40, 170, true);
+  drawLineChart('spo2Chart', spo2History.map(d => d.v), 'var(--cyan)', 90, 100, false);
+  drawBarChart('stepsChart', stepsHistory.map(d => d.v), 'var(--green)');
+  updateChartStats();
+}
+
+function drawLineChart(id, values, color, yMin, yMax, showArea) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const W = rect.width || canvas.parentElement.clientWidth || 300;
+  const H = parseInt(canvas.getAttribute('height')) || 80;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const PAD = {top: 8, right: 8, bottom: 20, left: 32};
+  const cW = W - PAD.left - PAD.right;
+  const cH = H - PAD.top - PAD.bottom;
+
+  const xStep = cW / (values.length - 1);
+  const yScale = v => PAD.top + cH - ((v - yMin) / (yMax - yMin)) * cH;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(0,212,255,0.07)';
+  ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const y = PAD.top + (cH / 4) * g;
+    ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(PAD.left + cW, y); ctx.stroke();
+    const val = Math.round(yMax - ((yMax - yMin) / 4) * g);
+    ctx.fillStyle = 'rgba(100,150,200,0.5)';
+    ctx.font = `${8 * dpr / dpr}px JetBrains Mono, monospace`;
+    ctx.fillText(val, 0, y + 3);
+  }
+
+  // Area
+  if (showArea) {
+    const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + cH);
+    grad.addColorStop(0, color.replace(')', ', 0.25)').replace('var(--red)', 'rgba(255,45,85'));
+    grad.addColorStop(0, 'rgba(255,45,85,0.2)');
+    grad.addColorStop(1, 'rgba(255,45,85,0)');
+    ctx.beginPath();
+    ctx.moveTo(PAD.left, yScale(values[0]));
+    values.forEach((v, i) => ctx.lineTo(PAD.left + i * xStep, yScale(v)));
+    ctx.lineTo(PAD.left + (values.length - 1) * xStep, PAD.top + cH);
+    ctx.lineTo(PAD.left, PAD.top + cH);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,45,85,0.1)';
+    ctx.fill();
+  }
+
+  // Line
+  ctx.beginPath();
+  ctx.strokeStyle = color.startsWith('var') ? (color.includes('red') ? '#ff2d55' : color.includes('cyan') ? '#00d4ff' : '#00e676') : color;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  values.forEach((v, i) => {
+    const x = PAD.left + i * xStep;
+    const y = yScale(v);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Last value dot
+  const lastX = PAD.left + (values.length - 1) * xStep;
+  const lastY = yScale(values[values.length - 1]);
+  ctx.beginPath();
+  ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.fill();
+
+  // X labels
+  const labels = currentPeriod === '24h'
+    ? values.map((_, i) => i % 6 === 0 ? (23 - i) + 'h' : '').filter((l, i) => l || i === values.length - 1)
+    : [];
+  ctx.fillStyle = 'rgba(100,150,200,0.5)';
+  ctx.font = '7px JetBrains Mono, monospace';
+  const step = Math.ceil(values.length / 6);
+  for (let i = 0; i < values.length; i += step) {
+    ctx.fillText(i === 0 ? 'Now-24' : '-' + (values.length - 1 - i) + 'h', PAD.left + i * xStep - 8, H - 4);
+  }
+}
+
+function drawBarChart(id, values, color) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const W = rect.width || canvas.parentElement.clientWidth || 300;
+  const H = parseInt(canvas.getAttribute('height')) || 90;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const PAD = {top: 8, right: 8, bottom: 20, left: 32};
+  const cW = W - PAD.left - PAD.right;
+  const cH = H - PAD.top - PAD.bottom;
+  const max = Math.max(...values);
+  const barW = Math.max(3, cW / values.length - 3);
+  const step = cW / values.length;
+
+  ctx.fillStyle = 'rgba(0,230,118,0.07)';
+  // Grid lines
+  ctx.strokeStyle = 'rgba(0,212,255,0.07)';
+  ctx.lineWidth = 1;
+  for (let g = 0; g <= 3; g++) {
+    const y = PAD.top + (cH / 3) * g;
+    ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(PAD.left + cW, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(100,150,200,0.5)';
+    ctx.font = '7px JetBrains Mono, monospace';
+    ctx.fillText(Math.round(max - (max / 3) * g), 0, y + 3);
+  }
+
+  values.forEach((v, i) => {
+    const barH = (v / max) * cH;
+    const x = PAD.left + i * step + 1;
+    const y = PAD.top + cH - barH;
+    const grad = ctx.createLinearGradient(0, y, 0, y + barH);
+    grad.addColorStop(0, '#00e676');
+    grad.addColorStop(1, '#00e67640');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, barH, [2, 2, 0, 0]);
+    ctx.fill();
+  });
+}
+
+function updateChartStats() {
+  const hrVals = hrHistory.map(d => d.v);
+  document.getElementById('hrAvg').textContent = Math.round(hrVals.reduce((a, b) => a + b, 0) / hrVals.length);
+  document.getElementById('hrMin').textContent = Math.round(Math.min(...hrVals));
+  document.getElementById('hrMax').textContent = Math.round(Math.max(...hrVals));
+
+  const spo2Vals = spo2History.map(d => d.v);
+  document.getElementById('spo2Avg').textContent = (spo2Vals.reduce((a, b) => a + b, 0) / spo2Vals.length).toFixed(1);
+  document.getElementById('spo2Min').textContent = Math.round(Math.min(...spo2Vals));
+  document.getElementById('spo2Max').textContent = Math.round(Math.max(...spo2Vals));
+
+  const stepVals = stepsHistory.map(d => d.v);
+  const total = stepVals.reduce((a, b) => a + b, 0);
+  document.getElementById('stepsAvg').textContent = Math.round(total / stepVals.length).toLocaleString();
+  document.getElementById('stepsMin').textContent = Math.round(Math.min(...stepVals)).toLocaleString();
+  document.getElementById('stepsMax').textContent = Math.round(Math.max(...stepVals)).toLocaleString();
+}
+
+function setPeriod(el, period) {
+  document.querySelectorAll('.period-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentPeriod = period;
+  generateHistory();
+  renderCharts();
+}
+
+// ── GEMINI AI ──
+const SYSTEM_PROMPT = `You are VitalAI, an expert emergency medical AI assistant integrated into a health monitoring app. 
+
+When a patient describes symptoms, you MUST respond in this EXACT structured format:
+
+**SEVERITY:** [MILD / MODERATE / SEVERE / CRITICAL]
+
+**ASSESSMENT:**
+[2-3 sentences: likely condition or differential diagnoses based on symptoms]
+
+**IMMEDIATE ACTIONS:**
+1. [Most urgent action]
+2. [Second action]
+3. [Third action]
+
+**FIRST AID:**
+[Specific step-by-step first aid instructions if applicable]
+
+**MEDICATIONS / REMEDIES:**
+[OTC medications or home remedies that may help, with dosage. Always note prescription drugs need a doctor]
+
+**WARNING SIGNS - CALL 911 IF:**
+• [Sign 1 that requires emergency services]
+• [Sign 2]
+• [Sign 3]
+
+**DOCTOR VISIT:** [TODAY / WITHIN 24 HOURS / WITHIN 1 WEEK / MONITOR AT HOME]
+
+Always end with: ⚠️ This is AI guidance only. Not a substitute for professional medical advice. Always call emergency services for life-threatening symptoms.`;
+
+function addSymptom(symptom) {
+  const input = document.getElementById('symptomInput');
+  input.value = input.value ? input.value + ', ' + symptom : symptom;
+  input.focus();
+}
+
+async function analyzeSymptoms() {
+  const symptoms = document.getElementById('symptomInput').value.trim();
+  if (!symptoms) { showToast('Please describe your symptoms'); return; }
+
+  if (!geminiApiKey) {
+    showToast('Please add your Gemini API key in Settings');
+    navigateTo('settings');
+    return;
+  }
+
+  const responseArea = document.getElementById('aiResponseArea');
+  const vitalContext = `Current vitals: HR ${sensorState.hr}bpm, SpO₂ ${sensorState.spo2}%, Temp ${sensorState.temp}°C, BP ${sensorState.bp[0]}/${sensorState.bp[1]}mmHg.`;
+
+  responseArea.innerHTML = `
+    <div class="ai-response">
+      <div class="air-header">
+        <div class="air-avatar">🤖</div>
+        <div><div class="air-name">VitalAI Gemini</div><div style="font-size:.58rem;color:var(--text3);font-family:var(--mono)">Analyzing symptoms...</div></div>
+      </div>
+      <div class="ai-loading">
+        <div class="typing-dots"><span></span><span></span><span></span></div>
+        <div class="loading-text">AI is analyzing your symptoms with current vitals...</div>
+      </div>
+    </div>`;
+
+  document.getElementById('sendBtn').disabled = true;
+
+  try {
+    const prompt = `Patient symptoms: ${symptoms}\n\n${vitalContext}\n\nPatient profile: 28 year old, known mild hypertension, blood type O+.`;
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`,
+      {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          contents: [{parts: [{text: prompt}]}],
+          systemInstruction: {parts: [{text: SYSTEM_PROMPT}]},
+          generationConfig: {temperature: 0.3, maxOutputTokens: 800}
+        })
+      }
+    );
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || 'API error ' + res.status);
+    }
+
+    const data = await res.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response received.';
+    renderAIResponse(text, symptoms);
+
+  } catch (err) {
+    responseArea.innerHTML = `
+      <div class="ai-response">
+        <div class="air-header">
+          <div class="air-avatar">⚠️</div>
+          <div><div class="air-name" style="color:var(--amber)">Connection Error</div></div>
+        </div>
+        <div class="air-body">${err.message.includes('API_KEY') ? 'Invalid API key. Please check your Gemini API key in Settings.' : 'Could not connect to Gemini. Check your internet connection. Error: ' + err.message}</div>
+      </div>`;
+  } finally {
+    document.getElementById('sendBtn').disabled = false;
+  }
+}
+
+function renderAIResponse(text, symptoms) {
+  const severityMatch = text.match(/\*\*SEVERITY:\*\*\s*(MILD|MODERATE|SEVERE|CRITICAL)/i);
+  const severity = severityMatch ? severityMatch[1].toUpperCase() : 'MODERATE';
+  const sevColor = {MILD:'var(--green)', MODERATE:'var(--amber)', SEVERE:'var(--red)', CRITICAL:'var(--red)'}[severity];
+  const sevDots = {MILD:1, MODERATE:2, SEVERE:3, CRITICAL:5}[severity];
+
+  const formatted = text
+    .replace(/\*\*SEVERITY:\*\*.*\n?/i, '')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n(\d+\. )/g, '<br><strong>$1</strong>')
+    .replace(/\n• /g, '<br>• ')
+    .replace(/\n/g, '<br>')
+    .replace(/⚠️/g, '<span style="color:var(--amber)">⚠️</span>');
+
+  document.getElementById('aiResponseArea').innerHTML = `
+    <div class="ai-response">
+      <div class="air-header">
+        <div class="air-avatar">🤖</div>
+        <div>
+          <div class="air-name">VitalAI Gemini</div>
+          <div style="font-size:.58rem;color:var(--text3);font-family:var(--mono)">${new Date().toLocaleTimeString()}</div>
+        </div>
+        <div class="air-tag">POWERED BY GEMINI</div>
+      </div>
+      <div class="air-body">
+        <div class="severity-bar">
+          <div class="sev-dots">
+            ${Array(5).fill(0).map((_,i) => `<div class="sev-dot ${i < sevDots ? 'active-' + (sevDots <= 1 ? 'low' : sevDots <= 3 ? 'med' : 'high') : ''}"></div>`).join('')}
+          </div>
+          <span class="sev-label" style="color:${sevColor}">${severity}</span>
+          <span style="font-family:var(--mono);font-size:.58rem;color:var(--text3);margin-left:auto">Severity Level</span>
+        </div>
+        <p>${formatted}</p>
+      </div>
+      <div class="disclaimer">⚠️ This analysis is for informational purposes only and does not constitute medical advice. In case of emergency, call 911 immediately.</div>
+    </div>
+    <button class="btn-full btn-outline" style="margin-top:8px" onclick="clearAIResponse()">🔄 New Analysis</button>
+  `;
+}
+
+function clearAIResponse() {
+  document.getElementById('aiResponseArea').innerHTML = '';
+  document.getElementById('symptomInput').value = '';
+}
+
+// ── API KEY ──
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) { showToast('Please enter a valid API key'); return; }
+  geminiApiKey = key;
+  localStorage.setItem('vitalai_key', key);
+  document.getElementById('apiKeyBanner').style.display = 'none';
+  showToast('✅ Gemini API key saved!');
+}
+
+// ── FIRST AID GUIDES ──
+const firstAidData = {
+  cpr: {
+    title: '💗 CPR — Step-by-Step',
+    steps: [
+      {n:1, text:'<strong>Check the scene</strong> for safety. Tap the person\'s shoulder and shout "Are you OK?"'},
+      {n:2, text:'<strong>Call 911</strong> or have someone call while you begin CPR.'},
+      {n:3, text:'<strong>Position hands:</strong> Place the heel of your hand on the center of the chest (lower half of sternum).'},
+      {n:4, text:'<strong>Compress:</strong> Push hard and fast — at least <strong>2 inches deep</strong> at <strong>100–120 compressions/min</strong>.'},
+      {n:5, text:'<strong>Rescue breaths:</strong> After 30 compressions, tilt head, lift chin, give 2 breaths (1 second each). Watch for chest rise.'},
+      {n:6, text:'<strong>Continue</strong> cycles of 30 compressions + 2 breaths until help arrives or AED is available.'},
+      {n:7, text:'<strong>Use AED</strong> as soon as available. Turn on and follow voice prompts precisely.'},
+    ]
+  },
+  choking: {
+    title: '🤧 Choking — Heimlich Maneuver',
+    steps: [
+      {n:1, text:'<strong>Ask:</strong> "Are you choking?" If they cannot speak, cough, or breathe — act now.'},
+      {n:2, text:'<strong>5 back blows:</strong> Lean person forward, give 5 firm blows between shoulder blades with heel of hand.'},
+      {n:3, text:'<strong>Position:</strong> Stand behind the person, wrap arms around their waist.'},
+      {n:4, text:'<strong>Fist position:</strong> Make a fist, place thumb side against abdomen just above navel.'},
+      {n:5, text:'<strong>5 abdominal thrusts:</strong> Grab fist with other hand, push inward and upward sharply.'},
+      {n:6, text:'<strong>Alternate</strong> 5 back blows with 5 abdominal thrusts until object is expelled or person loses consciousness.'},
+      {n:7, text:'<strong>If unconscious:</strong> Begin CPR. Look in mouth before giving breaths — remove any visible object.'},
+    ]
+  },
+  stroke: {
+    title: '🧠 Stroke — FAST Recognition',
+    steps: [
+      {n:'F', text:'<strong>FACE:</strong> Ask the person to smile. Does one side of the face droop?'},
+      {n:'A', text:'<strong>ARMS:</strong> Ask them to raise both arms. Does one drift downward?'},
+      {n:'S', text:'<strong>SPEECH:</strong> Ask them to repeat a phrase. Is speech slurred or strange?'},
+      {n:'T', text:'<strong>TIME to call 911:</strong> If ANY of these signs are present, call emergency services immediately.'},
+      {n:5, text:'<strong>Note the time</strong> when symptoms first appeared — tell paramedics. Time is critical for stroke treatment.'},
+      {n:6, text:'<strong>Keep calm:</strong> Have the person lie down with head and shoulders slightly raised. Do NOT give food or water.'},
+      {n:7, text:'<strong>Other signs:</strong> Sudden numbness, confusion, vision problems, severe headache, dizziness.'},
+    ]
+  },
+  bleeding: {
+    title: '🩹 Bleeding — Wound Management',
+    steps: [
+      {n:1, text:'<strong>Protect yourself:</strong> Wear gloves if available. Avoid direct contact with blood.'},
+      {n:2, text:'<strong>Apply pressure:</strong> Use a clean cloth or bandage. Press firmly and continuously.'},
+      {n:3, text:'<strong>Do NOT remove:</strong> If cloth soaks through, add more on top — do not lift the first layer.'},
+      {n:4, text:'<strong>Elevate:</strong> If possible, raise the wounded limb above heart level.'},
+      {n:5, text:'<strong>Tourniquet:</strong> For severe limb bleeding, apply 2–3 inches above wound. Note the time applied.'},
+      {n:6, text:'<strong>Call 911</strong> for: spurting blood, blood soaking through after 10 min, deep wounds, or wounds to head/neck/chest.'},
+      {n:7, text:'<strong>Do NOT:</strong> Remove embedded objects. Apply a tourniquet to neck/head.'},
+    ]
+  },
+  burns: {
+    title: '🔥 Burns — Treatment Protocol',
+    steps: [
+      {n:1, text:'<strong>Stop the burning:</strong> Remove from heat source. Remove clothing and jewelry NEAR the burn (not stuck).'},
+      {n:2, text:'<strong>Cool the burn:</strong> Run cool (not cold) water over burn for <strong>10–20 minutes</strong>. Do NOT use ice.'},
+      {n:3, text:'<strong>Cover loosely:</strong> Use a clean non-fluffy material. Do NOT use creams, butter, or toothpaste.'},
+      {n:4, text:'<strong>Minor burns:</strong> After cooling, apply aloe vera gel. Take OTC pain relief if needed.'},
+      {n:5, text:'<strong>Call 911 if:</strong> Burn is larger than palm, on face/hands/feet/genitals, or is deep/charred/white.'},
+      {n:6, text:'<strong>Chemical burns:</strong> Remove contaminated clothing, flush with large amounts of water for 20 min.'},
+      {n:7, text:'<strong>Do NOT</strong> burst blisters, apply ice, or use adhesive bandages directly on burn.'},
+    ]
+  },
+  fracture: {
+    title: '🦴 Fracture — Immobilization',
+    steps: [
+      {n:1, text:'<strong>Do not straighten</strong> or move the injured bone. Immobilize it in the position found.'},
+      {n:2, text:'<strong>Splint:</strong> Use a rigid material (board, rolled newspaper) padded with cloth. Extend beyond the joints above and below.'},
+      {n:3, text:'<strong>Secure:</strong> Tie with bandages or strips of cloth — snug but not tight enough to cut circulation.'},
+      {n:4, text:'<strong>Ice:</strong> Apply ice pack wrapped in cloth to reduce swelling. 20 min on, 20 min off.'},
+      {n:5, text:'<strong>Elevate:</strong> Keep the injured limb raised above heart level if possible.'},
+      {n:6, text:'<strong>Call 911 if:</strong> Bone is visible, there\'s heavy bleeding, limb is numb/blue, or suspected spine injury.'},
+      {n:7, text:'<strong>Spine injury:</strong> Do NOT move the person unless they are in immediate danger. Keep head still.'},
+    ]
+  }
+};
+
+function openFirstAid(type) {
+  const data = firstAidData[type];
+  if (!data) return;
+  document.getElementById('sheetTitle').textContent = data.title;
+  document.getElementById('sheetContent').innerHTML = data.steps.map(s => `
+    <div class="fa-step">
+      <div class="step-num">${s.n}</div>
+      <div class="step-text">${s.text}</div>
+    </div>
+  `).join('');
+  document.getElementById('firstAidSheet').classList.add('open');
+}
+
+function closeSheet() {
+  document.getElementById('firstAidSheet').classList.remove('open');
+}
+
+// ── EMERGENCY SOS ──
+function triggerSOS() {
+  if (confirm('🆘 EMERGENCY SOS\n\nThis will simulate calling emergency services (911) and alerting your emergency contacts.\n\nIn a real emergency, call 911 immediately!\n\nContinue?')) {
+    showToast('🆘 Emergency alert sent to contacts!');
+    // In production: navigator.vibrate([200,100,200,100,200])
+  }
+}
+
+function simulateCall(name) {
+  showToast(`📞 Calling ${name}...`);
+}
+
+// ── TOAST ──
+let toastTimer;
+function showToast(msg) {
+  let t = document.getElementById('appToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'appToast';
+    t.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--bg3);border:1px solid var(--border2);border-radius:10px;padding:10px 18px;font-family:var(--mono);font-size:.72rem;color:var(--text);z-index:9999;opacity:0;transition:all .3s;white-space:nowrap;backdrop-filter:blur(10px);pointer-events:none';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1'; t.style.transform = 'translateX(-50%) translateY(0)';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(-50%) translateY(20px)'; }, 3000);
+}
+</script>
+</body>
+</html>

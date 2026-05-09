@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>VitalAI — Offline</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050a14;color:#e8f0fe;font-family:'Outfit',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.icon{font-size:4rem;margin-bottom:24px;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+h1{font-size:1.4rem;font-weight:800;margin-bottom:8px;color:#00d4ff}
+p{font-size:.85rem;color:#8fa8d0;line-height:1.6;margin-bottom:24px;max-width:280px}
+.status{background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.2);border-radius:12px;padding:14px 20px;margin-bottom:24px;font-family:'JetBrains Mono',monospace;font-size:.75rem;color:#8fa8d0}
+.status strong{color:#00d4ff;display:block;margin-bottom:4px}
+.btn{background:linear-gradient(135deg,#00d4ff,#00a8d4);color:#000;border:none;border-radius:12px;padding:14px 28px;font-size:.9rem;font-weight:700;cursor:pointer;width:100%;max-width:280px}
+.btn:active{opacity:.85}
+.offline-features{display:flex;flex-direction:column;gap:8px;max-width:300px;margin:0 auto 24px}
+.feature{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:10px 14px;text-align:left}
+.feature-icon{font-size:1.1rem;flex-shrink:0}
+.feature-text p{font-size:.75rem;font-weight:600}
+.feature-text span{font-size:.65rem;color:#8fa8d0;font-family:'JetBrains Mono',monospace}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=JetBrains+Mono&display=swap" rel="stylesheet"/>
+</head>
+<body>
+<div class="icon">📡</div>
+<h1>You're Offline</h1>
+<p>No internet connection detected. VitalAI still works in offline mode with cached data.</p>
+
+<div class="status">
+  <strong>Available Offline:</strong>
+  Cached vitals · First aid guides · Health history · Emergency contacts
+</div>
+
+<div class="offline-features">
+  <div class="feature">
+    <div class="feature-icon">❤️</div>
+    <div class="feature-text"><p>Vitals Dashboard</p><span>View cached sensor readings</span></div>
+  </div>
+  <div class="feature">
+    <div class="feature-icon">🆘</div>
+    <div class="feature-text"><p>Emergency & First Aid</p><span>Full guides available offline</span></div>
+  </div>
+  <div class="feature">
+    <div class="feature-icon">📈</div>
+    <div class="feature-text"><p>Health History</p><span>Previously loaded charts</span></div>
+  </div>
+  <div class="feature">
+    <div class="feature-icon">🤖</div>
+    <div class="feature-text"><p>AI Checker (limited)</p><span>Needs internet for Gemini AI</span></div>
+  </div>
+</div>
+
+<button class="btn" onclick="location.reload()">🔄 Try Again</button>
+
+<script>
+window.addEventListener('online', () => {
+  setTimeout(() => location.replace('/'), 500);
+});
+</script>
+</body>
+</html>

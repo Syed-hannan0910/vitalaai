@@ -1,0 +1,110 @@
+{
+  "version": "1.0.0",
+  "last_updated": "2024-01-01",
+  "guides": {
+    "cpr": {
+      "title": "CPR — Cardiopulmonary Resuscitation",
+      "severity": "CRITICAL",
+      "call_emergency": true,
+      "steps": [
+        { "n": 1, "title": "Check responsiveness", "text": "Tap the person's shoulder firmly and shout 'Are you OK?' Check for normal breathing (no breathing or only gasping = abnormal)." },
+        { "n": 2, "title": "Call for help", "text": "Call 911 immediately or ask a bystander to call while you start CPR. Request an AED (defibrillator) if available." },
+        { "n": 3, "title": "Position hands", "text": "Place the heel of one hand on the center of the chest (lower half of breastbone). Place your other hand on top, interlacing fingers." },
+        { "n": 4, "title": "Chest compressions", "text": "Push hard and fast — at least 2 inches (5cm) deep at 100–120 compressions per minute. Allow full chest recoil between each compression." },
+        { "n": 5, "title": "Open airway", "text": "After 30 compressions, tilt head back and lift chin to open airway. Pinch nose closed." },
+        { "n": 6, "title": "Rescue breaths", "text": "Give 2 rescue breaths, each lasting 1 second. Watch for chest rise. If chest doesn't rise, reposition head and try again." },
+        { "n": 7, "title": "Continue cycles", "text": "Repeat 30:2 ratio until help arrives, AED is available, person shows signs of life, or you're too exhausted to continue." },
+        { "n": 8, "title": "Use AED", "text": "As soon as an AED arrives, turn it on and follow voice prompts precisely. Resume CPR immediately after each shock." }
+      ],
+      "warnings": ["Do not stop unless told by EMS", "Do not move suspected spinal injury victims", "Children: use 2 fingers for infants, 1 hand for small children"]
+    },
+    "choking": {
+      "title": "Choking — Heimlich Maneuver",
+      "severity": "CRITICAL",
+      "call_emergency": true,
+      "steps": [
+        { "n": 1, "title": "Assess severity", "text": "Ask 'Are you choking?' If they can cough forcefully — encourage coughing, do not interfere. If they cannot speak, cough, or breathe — act immediately." },
+        { "n": 2, "title": "5 back blows", "text": "Lean person forward, support chest with one hand. Give 5 firm blows between shoulder blades with heel of your other hand." },
+        { "n": 3, "title": "Position for thrusts", "text": "Stand behind the person. Wrap your arms around their waist. For pregnant or obese adults, use chest thrusts instead." },
+        { "n": 4, "title": "Make fist", "text": "Make a fist with one hand and place the thumb side against the abdomen — just above the navel and well below the breastbone." },
+        { "n": 5, "title": "5 abdominal thrusts", "text": "Grasp fist with other hand. Give 5 quick inward and upward thrusts. Each thrust should be distinct and forceful." },
+        { "n": 6, "title": "Repeat alternating", "text": "Continue alternating 5 back blows and 5 abdominal thrusts until the object is expelled or person loses consciousness." },
+        { "n": 7, "title": "If unconscious", "text": "Lower person to ground. Call 911. Begin CPR. Before giving breaths, look in the mouth — if you see the object, remove it." }
+      ],
+      "warnings": ["Do not perform blind finger sweeps", "For infants: use 5 back blows + 5 chest thrusts (NOT abdominal thrusts)", "Always call 911 even after successful removal"]
+    },
+    "stroke": {
+      "title": "Stroke — FAST Recognition",
+      "severity": "CRITICAL",
+      "call_emergency": true,
+      "steps": [
+        { "n": "F", "title": "Face drooping", "text": "Ask the person to smile. Does one side of the face droop? Is the smile uneven?" },
+        { "n": "A", "title": "Arm weakness", "text": "Ask them to raise both arms. Does one arm drift downward or is one arm weaker?" },
+        { "n": "S", "title": "Speech difficulty", "text": "Ask them to repeat a simple phrase. Is speech slurred, garbled, or strange?" },
+        { "n": "T", "title": "Time to call 911", "text": "If ANY of these signs are present — call 911 immediately. Note the EXACT time symptoms started." },
+        { "n": 5, "title": "Position safely", "text": "Have person lie down with head and shoulders slightly elevated. Loosen tight clothing. Do NOT give food, water, or medication." },
+        { "n": 6, "title": "Monitor breathing", "text": "If unconscious but breathing, place in recovery position. If not breathing, begin CPR." },
+        { "n": 7, "title": "Other stroke signs", "text": "Sudden: numbness/weakness of face, arm, leg (especially one side), confusion, vision problems, severe headache, dizziness, loss of balance." }
+      ],
+      "warnings": ["Time = brain. Every minute matters", "Do not give aspirin unless instructed by 911 operator", "Do not let person 'sleep it off'"]
+    },
+    "bleeding": {
+      "title": "Severe Bleeding — Wound Control",
+      "severity": "SEVERE",
+      "call_emergency": true,
+      "steps": [
+        { "n": 1, "title": "Protect yourself", "text": "Use gloves if available. Avoid direct contact with blood. If none available, use extra layers of cloth or the victim's own hand." },
+        { "n": 2, "title": "Apply direct pressure", "text": "Place a clean cloth, gauze, or bandage firmly over the wound. Apply continuous, strong pressure." },
+        { "n": 3, "title": "Do not remove covering", "text": "If the cloth soaks through, add more material on top — do NOT lift the first layer. Lifting breaks the clotting process." },
+        { "n": 4, "title": "Elevate if possible", "text": "If no spinal injury suspected, elevate the bleeding limb above heart level to slow blood flow." },
+        { "n": 5, "title": "Tourniquet for limbs", "text": "For severe uncontrolled limb bleeding: apply 2–3 inches above the wound. Tighten until bleeding stops. Write the time applied on the skin." },
+        { "n": 6, "title": "Wound packing", "text": "For deep wounds (gunshot, stab): pack cloth tightly INTO the wound and apply firm pressure. Do not remove once packed." },
+        { "n": 7, "title": "Treat for shock", "text": "Lay person flat, elevate legs (unless head/spine injury). Keep warm with a blanket. Reassure and keep calm." }
+      ],
+      "warnings": ["Never remove embedded objects", "Do not apply tourniquet to neck, chest, or abdomen", "Tourniquets can be left on up to 2 hours"]
+    },
+    "burns": {
+      "title": "Burns — Treatment Protocol",
+      "severity": "MODERATE",
+      "call_emergency": false,
+      "steps": [
+        { "n": 1, "title": "Stop the burning", "text": "Remove person from heat source. Remove clothing and jewelry near the burn — do NOT remove if stuck to skin." },
+        { "n": 2, "title": "Cool the burn", "text": "Run cool (NOT ice cold) running water over the burn for 10–20 minutes. Do NOT use ice, butter, toothpaste, or creams." },
+        { "n": 3, "title": "Cover loosely", "text": "After cooling, cover with a clean, non-fluffy material (cling wrap or sterile dressing). Do NOT pop blisters." },
+        { "n": 4, "title": "Minor burns", "text": "For small, superficial burns: after 20min cooling, apply aloe vera gel. Take ibuprofen or acetaminophen for pain." },
+        { "n": 5, "title": "Chemical burns", "text": "Remove contaminated clothing. Flush with large amounts of water for 20+ minutes. Do NOT neutralize with other chemicals." },
+        { "n": 6, "title": "Electrical burns", "text": "Do NOT touch victim if still in contact with electricity. Turn off power source first. Always go to ER — internal damage may be hidden." },
+        { "n": 7, "title": "Call 911 if", "text": "Burn is larger than victim's palm, involves face/hands/feet/genitals/major joints, appears deep (white/charred), or is from chemicals/electricity." }
+      ],
+      "warnings": ["NEVER use ice — can cause frostbite on burned skin", "Keep victim warm to prevent hypothermia", "Smoke inhalation: always seek emergency care"]
+    },
+    "fracture": {
+      "title": "Fracture — Immobilization",
+      "severity": "MODERATE",
+      "call_emergency": false,
+      "steps": [
+        { "n": 1, "title": "Do not straighten", "text": "Do NOT try to straighten or realign the bone. Immobilize in whatever position you find it." },
+        { "n": 2, "title": "Control bleeding", "text": "If there is an open fracture (bone visible), cover loosely with clean cloth. Apply gentle pressure around (not on) the wound." },
+        { "n": 3, "title": "Apply splint", "text": "Use rigid material (board, tightly rolled magazine/newspaper) padded with cloth. Extend the splint beyond the joints above AND below fracture." },
+        { "n": 4, "title": "Secure the splint", "text": "Tie with bandages, belts, or torn cloth. Snug enough to stay in place — NOT so tight it cuts circulation. Check fingertips/toes for warmth." },
+        { "n": 5, "title": "Ice and elevate", "text": "Apply ice pack wrapped in cloth to reduce swelling. Keep on 20 minutes, off 20 minutes. Elevate limb above heart level." },
+        { "n": 6, "title": "Monitor circulation", "text": "Frequently check: color (should be pink), warmth, sensation, and ability to wiggle fingers/toes beyond splint." },
+        { "n": 7, "title": "Spine injury signs", "text": "Neck/back pain, numbness, tingling, weakness, loss of bladder control — DO NOT move the person. Call 911. Hold head still gently." }
+      ],
+      "warnings": ["Never give food/water — surgery may be needed", "Open fractures are emergencies — call 911", "Check circulation every 15 minutes"]
+    }
+  },
+  "emergency_numbers": {
+    "US": "911",
+    "UK": "999",
+    "EU": "112",
+    "AU": "000",
+    "IN": "112",
+    "NG": "112",
+    "ZA": "10177"
+  },
+  "poison_control": {
+    "US": "1-800-222-1222",
+    "UK": "0344 892 0111"
+  }
+}

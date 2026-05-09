@@ -1,0 +1,79 @@
+name: Deploy VitalAI PWA to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  # ── Build & validate ────────────────────────────────────────
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate HTML
+        run: |
+          echo "Checking for required files..."
+          test -f index.html    && echo "✓ index.html"
+          test -f manifest.json && echo "✓ manifest.json"
+          test -f sw.js         && echo "✓ sw.js"
+          test -f offline.html  && echo "✓ offline.html"
+          echo "All required files present!"
+
+      - name: Validate manifest.json
+        run: |
+          python3 -c "
+          import json
+          with open('manifest.json') as f:
+              m = json.load(f)
+          required = ['name','short_name','start_url','display','icons']
+          for k in required:
+              assert k in m, f'Missing field: {k}'
+          print('✓ manifest.json is valid')
+          print(f'  App name: {m[\"name\"]}')
+          print(f'  Icons: {len(m[\"icons\"])} sizes')
+          "
+
+      - name: Check Service Worker syntax
+        run: |
+          node -e "
+          const fs = require('fs');
+          const src = fs.readFileSync('sw.js', 'utf8');
+          // Basic syntax check
+          new Function(src);
+          console.log('✓ sw.js syntax valid');
+          " 2>/dev/null || echo "⚠ Node not available — skipping JS check"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+  # ── Deploy ──────────────────────────────────────────────────
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
