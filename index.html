@@ -296,6 +296,18 @@ body{display:flex;flex-direction:column;position:relative;overflow:hidden}
 .send-btn:active{transform:scale(.92)}
 .send-btn:disabled{opacity:.4;cursor:not-allowed}
 
+.med-input-wrap{margin-bottom:12px}
+.med-textarea{
+  width:100%;background:var(--bg3);border:1px solid var(--border);
+  border-radius:12px;padding:12px 14px;
+  color:var(--text);font-family:var(--font);font-size:.8rem;
+  outline:none;resize:none;min-height:56px;
+  transition:border-color .2s,box-shadow .2s;
+}
+.med-textarea:focus{border-color:var(--green);box-shadow:0 0 0 2px rgba(0,230,118,.15)}
+.med-textarea::placeholder{color:var(--text3)}
+.med-hint{font-size:.6rem;color:var(--text3);margin-top:4px;line-height:1.4}
+
 .quick-symptoms{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .qs-chip{
   background:var(--bg3);border:1px solid var(--border);border-radius:20px;
@@ -357,6 +369,25 @@ body{display:flex;flex-direction:column;position:relative;overflow:hidden}
   border-top:1px solid var(--border);
   font-size:.58rem;color:var(--text3);font-family:var(--mono);line-height:1.5;
 }
+
+/* Medication safety check */
+.med-check-box{
+  background:var(--bg3);border:1px solid var(--green-dim);border-radius:10px;
+  padding:10px 12px;margin-top:4px;
+}
+.med-check-title{
+  font-family:var(--mono);font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--green);margin-bottom:6px;display:flex;align-items:center;gap:5px;
+}
+.med-check-box .mc-line{font-size:.76rem;line-height:1.6;margin-bottom:2px}
+.mc-tag{
+  display:inline-block;font-family:var(--mono);font-size:.56rem;font-weight:700;
+  padding:1px 6px;border-radius:4px;margin-right:5px;letter-spacing:.03em;
+}
+.mc-tag.appropriate{background:var(--green-dim);color:var(--green)}
+.mc-tag.caution{background:var(--amber-dim);color:var(--amber)}
+.mc-tag.not-recommended{background:var(--red-dim);color:var(--red)}
+.mc-tag.see-a-doctor{background:var(--purple-dim);color:var(--purple)}
 
 /* Loading */
 .ai-loading{
@@ -741,10 +772,10 @@ body{display:flex;flex-direction:column;position:relative;overflow:hidden}
     </div>
 
     <div class="ai-key-banner" id="apiKeyBanner">
-      <div class="akb-icon">🔑</div>
+      <div class="akb-icon">🔌</div>
       <div class="akb-text">
-        <p>Gemini API Key Required</p>
-        <span>Go to <span class="akb-link" onclick="navigateTo('settings')">Settings → AI Configuration</span> and paste your free Gemini API key to enable AI analysis.</span>
+        <p>AI Backend Not Configured</p>
+        <span>Go to <span class="akb-link" onclick="navigateTo('settings')">Settings → AI Configuration</span> and enter your VitalAI backend URL to enable AI analysis.</span>
       </div>
     </div>
 
@@ -764,6 +795,12 @@ body{display:flex;flex-direction:column;position:relative;overflow:hidden}
     <div class="symptom-input-wrap">
       <textarea class="symptom-input" id="symptomInput" placeholder="e.g. I have chest pain radiating to my left arm, with shortness of breath and cold sweats since 20 minutes ago...&#10;&#10;Tip: include duration, intensity (1-10), and any relevant history." rows="5"></textarea>
       <button class="send-btn" id="sendBtn" onclick="analyzeSymptoms()">🔍</button>
+    </div>
+
+    <div class="sec-header"><div class="sec-title">Current / Planned Medications <span style="color:var(--text3);font-weight:400">(optional)</span></div></div>
+    <div class="med-input-wrap">
+      <textarea class="med-textarea" id="medicationsInput" placeholder="e.g. Ibuprofen 400mg this morning, aspirin 75mg daily..." rows="2"></textarea>
+      <div class="med-hint">💊 If you list medications you're taking or considering, VitalAI will check whether they're a reasonable fit for the symptoms above.</div>
     </div>
 
     <div id="aiResponseArea"></div>
@@ -877,10 +914,11 @@ body{display:flex;flex-direction:column;position:relative;overflow:hidden}
       <div class="settings-label">AI Configuration</div>
       <div class="settings-group">
         <div class="api-input-wrap">
-          <div style="font-size:.7rem;color:var(--text2);margin-bottom:6px">Gemini API Key <span style="color:var(--text3);font-size:.58rem">(free at aistudio.google.com)</span></div>
-          <input class="api-input" id="apiKeyInput" type="password" placeholder=""/>
-          <button class="api-save-btn" onclick="saveApiKey()">SAVE KEY</button>
+          <div style="font-size:.7rem;color:var(--text2);margin-bottom:6px">Backend Server URL <span style="color:var(--text3);font-size:.58rem">(your Hugging Face Space, e.g. https://you-vitalaai-backend.hf.space)</span></div>
+          <input class="api-input" id="backendUrlInput" type="text" placeholder="https://your-username-vitalaai-backend.hf.space" autocapitalize="off" autocorrect="off" spellcheck="false"/>
+          <button class="api-save-btn" onclick="saveBackendUrl()">SAVE URL</button>
         </div>
+        <div id="backendTestResult" style="font-size:.6rem;font-family:var(--mono);padding:0 14px 12px;color:var(--text3)"></div>
       </div>
     </div>
 
@@ -956,13 +994,20 @@ body{display:flex;flex-direction:column;position:relative;overflow:hidden}
 ═══════════════════════════════════════════════ */
 
 // ── STATE ──
-let geminiApiKey = localStorage.getItem('vitalai_key') || '';
+let backendUrl = (localStorage.getItem('vitalai_backend_url') || '').replace(/\/+$/, '');
 let currentView = 'dashboard';
 let sensorInterval = null;
 let currentPeriod = '24h';
 let hrHistory = [];
 let spo2History = [];
 let stepsHistory = [];
+
+// Matches the profile shown in Settings — kept in one place so the AI
+// backend request always reflects what's actually on screen.
+const PROFILE_DATA = {
+  age: 23, bloodType: 'B+', weightKg: 60, heightCm: 179,
+  conditions: 'Mild hypertension',
+};
 
 // ── BOOT ──
 window.addEventListener('load', () => {
@@ -971,9 +1016,9 @@ window.addEventListener('load', () => {
   initSensors();
   renderCharts();
   updateDate();
-  if (geminiApiKey) {
+  if (backendUrl) {
     document.getElementById('apiKeyBanner').style.display = 'none';
-    document.getElementById('apiKeyInput').value = geminiApiKey;
+    document.getElementById('backendUrlInput').value = backendUrl;
   }
   generateHistory();
   showGreeting();
@@ -1256,35 +1301,9 @@ function setPeriod(el, period) {
   renderCharts();
 }
 
-// ── GEMINI AI ──
-const SYSTEM_PROMPT = `You are VitalAI, an expert emergency medical AI assistant integrated into a health monitoring app. 
-
-When a patient describes symptoms, you MUST respond in this EXACT structured format:
-
-**SEVERITY:** [MILD / MODERATE / SEVERE / CRITICAL]
-
-**ASSESSMENT:**
-[2-3 sentences: likely condition or differential diagnoses based on symptoms]
-
-**IMMEDIATE ACTIONS:**
-1. [Most urgent action]
-2. [Second action]
-3. [Third action]
-
-**FIRST AID:**
-[Specific step-by-step first aid instructions if applicable]
-
-**MEDICATIONS / REMEDIES:**
-[OTC medications or home remedies that may help, with dosage. Always note prescription drugs need a doctor]
-
-**WARNING SIGNS - CALL 911 IF:**
-• [Sign 1 that requires emergency services]
-• [Sign 2]
-• [Sign 3]
-
-**DOCTOR VISIT:** [TODAY / WITHIN 24 HOURS / WITHIN 1 WEEK / MONITOR AT HOME]
-
-Always end with: ⚠️ This is AI guidance only. Not a substitute for professional medical advice. Always call emergency services for life-threatening symptoms.`;
+// ── VITALAI AI BACKEND ──
+// The Gemini prompt and API key now live server-side (see backend/main.py).
+// This app only talks to the backend's /api/analyze endpoint.
 
 function addSymptom(symptom) {
   const input = document.getElementById('symptomInput');
@@ -1294,16 +1313,16 @@ function addSymptom(symptom) {
 
 async function analyzeSymptoms() {
   const symptoms = document.getElementById('symptomInput').value.trim();
+  const medications = document.getElementById('medicationsInput').value.trim();
   if (!symptoms) { showToast('Please describe your symptoms'); return; }
 
-  if (!geminiApiKey) {
-    showToast('Please add your Gemini API key in Settings');
+  if (!backendUrl) {
+    showToast('Please add your backend URL in Settings');
     navigateTo('settings');
     return;
   }
 
   const responseArea = document.getElementById('aiResponseArea');
-  const vitalContext = `Current vitals: HR ${sensorState.hr}bpm, SpO₂ ${sensorState.spo2}%, Temp ${sensorState.temp}°C, BP ${sensorState.bp[0]}/${sensorState.bp[1]}mmHg.`;
 
   responseArea.innerHTML = `
     <div class="ai-response">
@@ -1313,65 +1332,107 @@ async function analyzeSymptoms() {
       </div>
       <div class="ai-loading">
         <div class="typing-dots"><span></span><span></span><span></span></div>
-        <div class="loading-text">AI is analyzing your symptoms with current vitals...</div>
+        <div class="loading-text">${medications ? 'AI is analyzing your symptoms and checking your medications...' : 'AI is analyzing your symptoms with current vitals...'}</div>
       </div>
     </div>`;
 
   document.getElementById('sendBtn').disabled = true;
 
   try {
-    const prompt = `Patient symptoms: ${symptoms}\n\n${vitalContext}\n\nPatient profile: 28 year old, known mild hypertension, blood type O+.`;
+    const payload = {
+      symptoms,
+      vitals: {
+        hr: sensorState.hr, spo2: sensorState.spo2, temp: sensorState.temp,
+        bp_systolic: sensorState.bp[0], bp_diastolic: sensorState.bp[1],
+      },
+      profile: {
+        age: PROFILE_DATA.age, blood_type: PROFILE_DATA.bloodType,
+        weight_kg: PROFILE_DATA.weightKg, height_cm: PROFILE_DATA.heightCm,
+        conditions: PROFILE_DATA.conditions,
+      },
+    };
+    if (medications) payload.medications = medications;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`,
-      {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          contents: [{parts: [{text: prompt}]}],
-          systemInstruction: {parts: [{text: SYSTEM_PROMPT}]},
-          generationConfig: {temperature: 0.3, maxOutputTokens: 800}
-        })
-      }
-    );
+    const res = await fetch(`${backendUrl}/api/analyze`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error?.message || 'API error ' + res.status);
+      const detail = (data && (data.detail || data.message)) || `Backend error (HTTP ${res.status})`;
+      throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+    }
+    if (!data || !data.structured) {
+      throw new Error('Backend returned an unexpected response.');
     }
 
-    const data = await res.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response received.';
-    renderAIResponse(text, symptoms);
+    renderAIResponse(data.structured, data.model_used);
 
   } catch (err) {
+    const isNetworkError = err instanceof TypeError; // fetch() throws TypeError on network/CORS failure
     responseArea.innerHTML = `
       <div class="ai-response">
         <div class="air-header">
           <div class="air-avatar">⚠️</div>
           <div><div class="air-name" style="color:var(--amber)">Connection Error</div></div>
         </div>
-        <div class="air-body">${err.message.includes('API_KEY') ? 'Invalid API key. Please check your Gemini API key in Settings.' : 'Could not connect to Gemini. Check your internet connection. Error: ' + err.message}</div>
+        <div class="air-body">${
+          isNetworkError
+            ? 'Could not reach your VitalAI backend. Check that the Backend Server URL in Settings is correct and the server is running.'
+            : escapeHtml(err.message)
+        }</div>
       </div>`;
   } finally {
     document.getElementById('sendBtn').disabled = false;
   }
 }
 
-function renderAIResponse(text, symptoms) {
-  const severityMatch = text.match(/\*\*SEVERITY:\*\*\s*(MILD|MODERATE|SEVERE|CRITICAL)/i);
-  const severity = severityMatch ? severityMatch[1].toUpperCase() : 'MODERATE';
-  const sevColor = {MILD:'var(--green)', MODERATE:'var(--amber)', SEVERE:'var(--red)', CRITICAL:'var(--red)'}[severity];
-  const sevDots = {MILD:1, MODERATE:2, SEVERE:3, CRITICAL:5}[severity];
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
 
-  const formatted = text
-    .replace(/\*\*SEVERITY:\*\*.*\n?/i, '')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\n\n/g, '</p><p>')
-    .replace(/\n(\d+\. )/g, '<br><strong>$1</strong>')
-    .replace(/\n• /g, '<br>• ')
-    .replace(/\n/g, '<br>')
-    .replace(/⚠️/g, '<span style="color:var(--amber)">⚠️</span>');
+const MED_TAG_LABEL = {
+  APPROPRIATE: 'appropriate', CAUTION: 'caution',
+  'NOT RECOMMENDED': 'not-recommended', 'SEE A DOCTOR': 'see-a-doctor',
+};
+
+function renderMedicationCheck(medText) {
+  if (!medText) return '';
+  const withTags = escapeHtml(medText).replace(
+    /\[(APPROPRIATE|CAUTION|NOT RECOMMENDED|SEE A DOCTOR)\]/g,
+    (_, tag) => `<span class="mc-tag ${MED_TAG_LABEL[tag]}">${tag}</span>`
+  ).replace(/\n/g, '<br>');
+  return `
+    <div class="med-check-box">
+      <div class="med-check-title">💊 Medication Safety Check</div>
+      <div class="mc-line">${withTags}</div>
+    </div>`;
+}
+
+function renderAIResponse(structured, modelUsed) {
+  const severity = (structured.severity || 'MODERATE').toUpperCase();
+  const sevColor = {MILD:'var(--green)', MODERATE:'var(--amber)', SEVERE:'var(--red)', CRITICAL:'var(--red)'}[severity] || 'var(--amber)';
+  const sevDots = {MILD:1, MODERATE:2, SEVERE:3, CRITICAL:5}[severity] || 2;
+
+  const actionsHtml = (structured.immediate_actions || [])
+    .map((a, i) => `<br><strong>${i + 1}. </strong>${escapeHtml(a)}`).join('');
+  const warningsHtml = (structured.warning_signs || [])
+    .map(w => `<br>• ${escapeHtml(w)}`).join('');
+
+  const body = `
+    <p><strong>Assessment:</strong><br>${escapeHtml(structured.assessment || '')}</p>
+    <p><strong>Immediate Actions:</strong>${actionsHtml}</p>
+    <p><strong>First Aid:</strong><br>${escapeHtml(structured.first_aid || '')}</p>
+    <p><strong>Medications / Remedies:</strong><br>${escapeHtml(structured.medications_remedies || '')}</p>
+    ${structured.medication_safety_check ? `<p>${renderMedicationCheck(structured.medication_safety_check)}</p>` : ''}
+    <p><strong>Warning Signs — Call Emergency Services If:</strong>${warningsHtml}</p>
+    <p><strong>Doctor Visit:</strong> ${escapeHtml(structured.doctor_visit || 'MONITOR AT HOME')}</p>
+  `;
 
   document.getElementById('aiResponseArea').innerHTML = `
     <div class="ai-response">
@@ -1379,7 +1440,7 @@ function renderAIResponse(text, symptoms) {
         <div class="air-avatar">🤖</div>
         <div>
           <div class="air-name">VitalAI Gemini</div>
-          <div style="font-size:.58rem;color:var(--text3);font-family:var(--mono)">${new Date().toLocaleTimeString()}</div>
+          <div style="font-size:.58rem;color:var(--text3);font-family:var(--mono)">${new Date().toLocaleTimeString()}${modelUsed ? ' · ' + escapeHtml(modelUsed) : ''}</div>
         </div>
         <div class="air-tag">POWERED BY GEMINI</div>
       </div>
@@ -1391,9 +1452,9 @@ function renderAIResponse(text, symptoms) {
           <span class="sev-label" style="color:${sevColor}">${severity}</span>
           <span style="font-family:var(--mono);font-size:.58rem;color:var(--text3);margin-left:auto">Severity Level</span>
         </div>
-        <p>${formatted}</p>
+        ${body}
       </div>
-      <div class="disclaimer">⚠️ This analysis is for informational purposes only and does not constitute medical advice. In case of emergency, call 911 immediately.</div>
+      <div class="disclaimer">${escapeHtml(structured.disclaimer || '⚠️ This analysis is for informational purposes only and does not constitute medical advice. In case of emergency, call emergency services immediately.')}</div>
     </div>
     <button class="btn-full btn-outline" style="margin-top:8px" onclick="clearAIResponse()">🔄 New Analysis</button>
   `;
@@ -1402,16 +1463,42 @@ function renderAIResponse(text, symptoms) {
 function clearAIResponse() {
   document.getElementById('aiResponseArea').innerHTML = '';
   document.getElementById('symptomInput').value = '';
+  document.getElementById('medicationsInput').value = '';
 }
 
-// ── API KEY ──
-function saveApiKey() {
-  const key = document.getElementById('apiKeyInput').value.trim();
-  if (!key) { showToast('Please enter a valid API key'); return; }
-  geminiApiKey = key;
-  localStorage.setItem('vitalai_key', key);
+// ── BACKEND URL ──
+function saveBackendUrl() {
+  const raw = document.getElementById('backendUrlInput').value.trim();
+  if (!raw) { showToast('Please enter your backend URL'); return; }
+  if (!/^https?:\/\/.+/i.test(raw)) { showToast('URL must start with http:// or https://'); return; }
+  backendUrl = raw.replace(/\/+$/, '');
+  localStorage.setItem('vitalai_backend_url', backendUrl);
   document.getElementById('apiKeyBanner').style.display = 'none';
-  showToast('✅ Gemini API key saved!');
+  showToast('✅ Backend URL saved!');
+  testBackendConnection();
+}
+
+async function testBackendConnection() {
+  const resultEl = document.getElementById('backendTestResult');
+  if (!backendUrl) return;
+  resultEl.textContent = 'Testing connection…';
+  resultEl.style.color = 'var(--text3)';
+  try {
+    const res = await fetch(`${backendUrl}/health`);
+    const data = await res.json();
+    if (res.ok && data.status === 'ok') {
+      resultEl.textContent = data.gemini_configured
+        ? '✅ Connected — Gemini is configured on the backend.'
+        : '⚠️ Connected, but GEMINI_API_KEY is not set on the backend yet.';
+      resultEl.style.color = data.gemini_configured ? 'var(--green)' : 'var(--amber)';
+    } else {
+      resultEl.textContent = '⚠️ Backend responded unexpectedly.';
+      resultEl.style.color = 'var(--amber)';
+    }
+  } catch (e) {
+    resultEl.textContent = '❌ Could not reach this backend URL.';
+    resultEl.style.color = 'var(--red)';
+  }
 }
 
 // ── FIRST AID GUIDES ──

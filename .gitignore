@@ -1,0 +1,21 @@
+# Environment / secrets — never commit real API keys
+.env
+.env.local
+*.key
+
+# Python (backend/)
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log

@@ -12,12 +12,6 @@ const STATIC_ASSETS = [
   '/index.html',
   '/offline.html',
   '/manifest.json',
-  '/css/style.css',
-  '/js/app.js',
-  '/js/sensors.js',
-  '/js/charts.js',
-  '/js/gemini.js',
-  '/data/first-aid.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable.png',
@@ -62,14 +56,22 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   if (url.protocol === 'chrome-extension:') return;
 
-  // 1. Gemini API → Network only (no caching AI responses)
-  if (url.hostname.includes('generativelanguage.googleapis.com')) {
+  // 1. Cross-origin API calls (VitalAI backend, or any other API) →
+  //    Network only, never cached. The backend URL is user-configurable
+  //    (see Settings → AI Configuration), so we match by "not same-origin
+  //    and not a known font host" rather than a hardcoded hostname.
+  //    Note: POST requests (like /api/analyze) never reach this handler at
+  //    all — they're skipped by the `request.method !== 'GET'` check above —
+  //    this branch mainly covers the Settings "Test Connection" GET /health
+  //    check and any future GET-based API calls.
+  const isFontHost = url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com');
+  if (url.hostname !== self.location.hostname && !isFontHost) {
     event.respondWith(
       fetch(request).catch(() =>
         new Response(JSON.stringify({
           error: 'offline',
-          message: 'AI analysis unavailable offline. Please connect to the internet.'
-        }), { headers: { 'Content-Type': 'application/json' } })
+          message: 'This feature is unavailable offline. Please connect to the internet.'
+        }), { headers: { 'Content-Type': 'application/json' }, status: 503 })
       )
     );
     return;

@@ -1,18 +1,20 @@
 # 🫀 VitalAI — AI Health Monitoring PWA
 
-> **Real-time health vitals · Gemini AI symptom analysis · Emergency SOS · Offline-ready Android PWA**
+> **Real-time health vitals · Gemini AI symptom analysis · Medication safety checks · Emergency SOS · Offline-ready Android PWA**
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │  Sensor Data  ──►  Vitals Dashboard  ──►  Health Score           │
-│  Symptoms     ──►  Gemini AI         ──►  Emergency Actions      │
+│  Symptoms     ──►  VitalAI Backend   ──►  Gemini AI Analysis     │
+│  Medications  ──►  VitalAI Backend   ──►  Medication Safety Check│
 │  Offline Mode ──►  Service Worker    ──►  Cached First Aid        │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
 [![Deploy PWA](https://img.shields.io/badge/Deploy-GitHub%20Pages-blue?logo=github)](https://pages.github.com)
 [![PWA Ready](https://img.shields.io/badge/PWA-Ready-brightgreen?logo=pwa)](https://web.dev/progressive-web-apps/)
-[![Gemini AI](https://img.shields.io/badge/AI-Gemini%202.0-orange?logo=google)](https://aistudio.google.com)
+[![Gemini AI](https://img.shields.io/badge/AI-Gemini-orange?logo=google)](https://aistudio.google.com)
+[![Backend](https://img.shields.io/badge/Backend-Vercel-black?logo=vercel)](https://vercel.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 ---
@@ -24,7 +26,7 @@
 3. [Architecture Overview](#-architecture-overview)
 4. [Project Structure](#-project-structure)
 5. [Technology Stack](#-technology-stack)
-6. [Getting Your Gemini API Key](#-getting-your-free-gemini-api-key)
+6. [AI Backend Setup (Gemini + Vercel)](#-ai-backend-setup-gemini--vercel)
 7. [Quick Start (Local)](#-quick-start-local)
 8. [Publish to GitHub](#-publish-to-github)
 9. [Deploy as PWA — GitHub Pages (Free)](#-deploy-pwa--github-pages-free)
@@ -47,8 +49,9 @@ VitalAI is a full-featured **Progressive Web App (PWA)** that runs natively on A
 |---------|-------------|
 | **Live Vitals Dashboard** | Heart rate ring, SpO₂, blood pressure, temperature, sleep — all animated in real-time |
 | **Activity Tracking** | Three-ring activity display (Move, Exercise, Stand) with step count, distance, calories |
-| **AI Symptom Checker** | Type or tap symptoms → Gemini 2.0 Flash analyses and gives structured medical guidance |
-| **Emergency Actions** | AI provides IMMEDIATE actions, first aid steps, medication guidance, and 911 indicators |
+| **AI Symptom Checker** | Type or tap symptoms → a Gemini-powered backend analyses and gives structured medical guidance |
+| **Medication Safety Check** | List medications you're taking or considering → the AI flags whether each is appropriate, needs caution, isn't recommended, or needs a doctor's review for your symptoms |
+| **Emergency Actions** | AI provides IMMEDIATE actions, first aid steps, medication guidance, and emergency-call indicators |
 | **Emergency SOS** | One-tap emergency alert to contacts + direct call buttons |
 | **First Aid Guides** | Offline CPR, Heimlich, Stroke/FAST, Bleeding, Burns, Fracture guides — step-by-step |
 | **Health History Charts** | Canvas-rendered time-series charts for HR, SpO₂, steps over 24h/7d/30d/3mo |
@@ -109,13 +112,26 @@ VitalAI is a full-featured **Progressive Web App (PWA)** that runs natively on A
               ┌───────────────┴────────────────┐
               │                                │
    ┌──────────▼──────────┐        ┌────────────▼───────────┐
-   │  Gemini AI API       │        │  GitHub Pages           │
-   │  generativelanguage  │        │  (Static PWA Host)      │
-   │  .googleapis.com     │        │  Free · HTTPS · CDN     │
-   │  model: gemini-2.0   │        └────────────────────────┘
-   │  -flash (free tier)  │
-   └──────────────────────┘
+   │  GitHub Pages         │        │  VitalAI Backend        │
+   │  (Static PWA Host)    │        │  Vercel Function         │
+   │  Free · HTTPS · CDN   │        │  (Python runtime, free) │
+   └───────────────────────┘        └────────────┬────────────┘
+                                                  │ server-side only —
+                                                  │ Gemini key never
+                                                  │ reaches the browser
+                                     ┌────────────▼────────────┐
+                                     │  Gemini AI API           │
+                                     │  generativelanguage       │
+                                     │  .googleapis.com          │
+                                     │  gemini-3.5-flash          │
+                                     │  (+ fallback model chain) │
+                                     └────────────────────────────┘
 ```
+
+The PWA never talks to Gemini directly. It sends symptoms (and, optionally,
+medications) to **your own VitalAI Backend** on Vercel, which holds the
+Gemini API key as a server-side Environment Variable, builds the prompt,
+calls Gemini, and returns a structured JSON response.
 
 ---
 
@@ -130,8 +146,17 @@ vitalaai/
 ├── offline.html                # Shown when offline with no cache hit
 ├── generate_icons.py           # Script to generate all icon sizes (Pillow)
 │
-├── data/
-│   └── first-aid.json          # Offline-cached first aid guides (6 guides)
+├── backend/                    # VitalAI Backend — deploy to Vercel (free)
+│   ├── main.py                 # FastAPI app: /api/analyze, /health (Vercel entrypoint)
+│   ├── requirements.txt        # fastapi, uvicorn, httpx, pydantic, python-dotenv
+│   ├── vercel.json             # Function duration + bundle exclusions
+│   ├── .python-version         # Pins Python 3.12 for Vercel's runtime
+│   ├── Dockerfile              # Optional — alternative self-hosting via Docker
+│   ├── .dockerignore
+│   ├── .env.example            # GEMINI_API_KEY and other config (local dev)
+│   ├── README.md               # Vercel deployment steps
+│   └── tests/
+│       └── test_main.py        # Mocked Gemini tests — no API key needed to run
 │
 ├── icons/                      # Generated PWA icons (all sizes)
 │   ├── icon-192.png            # Required for Android install
@@ -139,13 +164,9 @@ vitalaai/
 │   ├── icon-maskable.png       # Adaptive icon (safe-zone padded)
 │   └── ...                     # 72, 96, 128, 144, 152, 384 px variants
 │
-├── screenshots/                # App Store listing screenshots (optional)
-│   ├── dashboard.png
-│   └── ai-checker.png
-│
 ├── .github/
 │   └── workflows/
-│       └── deploy.yml          # GitHub Actions → GitHub Pages CD
+│       └── deploy.yml          # GitHub Actions → GitHub Pages CD (frontend only)
 │
 ├── .gitignore
 └── README.md
@@ -157,39 +178,65 @@ vitalaai/
 
 | Layer | Technology | Why |
 |-------|-----------|-----|
-| **AI Engine** | Google Gemini 2.0 Flash | Free tier, fast, medically-aware, structured output |
+| **AI Engine** | Google Gemini (`gemini-3.5-flash`, with fallback chain) | Fast, medically-aware, structured output |
+| **AI Backend** | FastAPI (Python) as a Vercel Function | Keeps the Gemini key server-side; one place to update prompts/models |
 | **PWA Shell** | Vanilla HTML/CSS/JS | Zero build step, instant load, Android-installable |
 | **Offline** | Service Worker + Cache API | Full offline functionality, background sync |
-| **Storage** | localStorage + IndexedDB | API key, user profile, vitals history |
+| **Storage** | localStorage + IndexedDB | Backend URL, user profile, vitals history |
 | **Charts** | HTML5 Canvas (custom) | No library needed, works offline |
 | **Sensors** | Web Sensors API + Simulation | Real device sensors on supported hardware |
 | **Push** | Web Push API | Critical health alerts when app is closed |
 | **Fonts** | Google Fonts (Outfit + JetBrains Mono) | Cached by SW for offline use |
-| **Hosting** | GitHub Pages | Free, HTTPS, custom domain supported |
-| **CI/CD** | GitHub Actions | Auto-deploy on every `git push` |
+| **Frontend Hosting** | GitHub Pages | Free, HTTPS, custom domain supported |
+| **Backend Hosting** | Vercel (Python runtime, Hobby tier) | Genuinely free, no credit card, no cold-container Docker builds |
+| **CI/CD** | GitHub Actions (frontend) + Vercel Git integration (backend) | Auto-deploy both on every `git push` |
 
 ---
 
-## 🔑 Getting Your Free Gemini API Key
+## 🔑 AI Backend Setup (Gemini + Vercel)
 
-VitalAI uses **Gemini 2.0 Flash** — Google's free-tier AI model.
+VitalAI's AI features are powered by a small backend you deploy yourself, so
+your Gemini key stays private. Two steps: get a Gemini key, then deploy the
+backend.
 
-### Step-by-Step
+> **Why Vercel and not Hugging Face Spaces?** Hugging Face recently restricted
+> free-tier Docker and Gradio Space *creation* to paid plans (running an
+> already-created Space on CPU Basic is still free, but you can no longer
+> spin up a new one without PRO). Vercel's Python runtime runs this exact
+> FastAPI app as a serverless function on the free Hobby tier with no card
+> required. The `backend/Dockerfile` is still included if you'd rather
+> self-host elsewhere.
+
+### 1. Get a free Gemini API key
 
 1. Go to **[aistudio.google.com](https://aistudio.google.com)**
 2. Sign in with your Google account
-3. Click **"Get API Key"** in the left sidebar
-4. Click **"Create API Key"**
-5. Copy the key (starts with `AIza...`)
-6. Open VitalAI → **Settings tab** → paste key → tap **Save Key**
+3. Click **"Get API Key"** → **"Create API Key"**
+4. Copy the key (starts with `AIza...`) — you'll paste it as an environment variable in step 2, not into the app
 
-### Free Tier Limits (as of 2024)
-- **15 requests/minute**
-- **1,500 requests/day**
-- **1 million tokens/day**
-- **No credit card required**
+### 2. Deploy the backend to Vercel
 
-> The API key is stored **locally on your device only** (localStorage). It is never sent to any server other than Google's Gemini API.
+Full walkthrough in **[`backend/README.md`](backend/README.md)** — short version with the CLI:
+
+```bash
+npm install -g vercel
+cd backend
+vercel login
+vercel
+vercel env add GEMINI_API_KEY production   # paste your key when prompted
+vercel --prod
+```
+
+Vercel prints your live URL at the end (`https://<something>.vercel.app`).
+(Prefer a dashboard-driven flow? `backend/README.md` also covers importing
+the repo from GitHub instead of using the CLI.)
+
+### 3. Connect the PWA to your backend
+
+Open VitalAI → **Settings tab → AI Configuration** → paste your backend URL → tap **Save URL**.
+The app will test the connection automatically and show whether Gemini is configured.
+
+> Nothing sensitive is stored in the browser anymore — `localStorage` only holds the backend's **URL**, not an API key.
 
 ---
 
@@ -241,6 +288,22 @@ pip install Pillow
 python generate_icons.py
 # Creates icons/ with all required PNG sizes
 ```
+
+### Run the AI backend locally (optional, for development)
+
+You can run the backend on your own machine instead of deploying to Vercel
+while developing:
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # then edit .env and paste your GEMINI_API_KEY
+uvicorn main:app --reload --port 8000
+```
+
+Then, in the PWA's **Settings → AI Configuration**, set the Backend Server URL
+to `http://localhost:8000`.
 
 ---
 
@@ -407,7 +470,10 @@ sudo apt install certbot python3-certbot-nginx
 sudo certbot --nginx -d vitalaai.yourdomain.com
 ```
 
-### Option C — Docker
+### Option C — Docker (frontend only)
+
+This packages the static PWA files behind nginx. It does **not** include the
+AI backend — see Option D for that.
 
 ```dockerfile
 # Dockerfile
@@ -422,54 +488,89 @@ docker build -t vitalaai .
 docker run -d -p 80:80 vitalaai
 ```
 
+### Option D — AI Backend on Vercel (free, no Docker needed)
+
+The `backend/` folder is a separate FastAPI service — this is what
+actually calls Gemini. It deploys as a Vercel Function on Vercel's free
+Hobby tier, independently of the static frontend.
+
+See **[`backend/README.md`](backend/README.md)** for the full deploy guide.
+Short version with the CLI:
+
+```bash
+npm install -g vercel
+cd backend
+vercel login
+vercel
+vercel env add GEMINI_API_KEY production
+vercel --prod
+```
+
+Prefer a Docker container instead (Cloud Run, Fly.io, your own server)?
+`backend/Dockerfile` runs the exact same `main.py` — it just needs
+`GEMINI_API_KEY` set and port 8000 (or `$PORT`) reachable.
+
 ---
 
 ## 🤖 How the AI Works
 
-### Gemini Integration
+### Backend-Mediated Gemini Integration
 
-When you submit symptoms, VitalAI:
+The PWA never calls Gemini directly. When you submit symptoms (and
+optionally medications), it sends them to **your VitalAI Backend**
+(`POST /api/analyze`), which:
 
-1. **Bundles context:**
+1. **Bundles context** from your request:
+   ```json
+   {
+     "symptoms": "chest pain, left arm pain, cold sweats — 20 min",
+     "medications": "aspirin 75mg daily",
+     "vitals": { "hr": 95, "spo2": 97, "temp": 36.8, "bp_systolic": 130, "bp_diastolic": 85 },
+     "profile": { "age": 23, "blood_type": "B+", "conditions": "mild hypertension" }
+   }
    ```
-   Patient symptoms: "chest pain, left arm pain, cold sweats — 20 min"
-   Current vitals: HR 95bpm, SpO₂ 97%, Temp 36.8°C, BP 130/85mmHg
-   Patient profile: 28yo, mild hypertension, blood type O+
-   ```
 
-2. **Sends to Gemini 2.0 Flash** with a structured system prompt forcing:
+2. **Sends it to Gemini** with a structured system prompt forcing:
    ```
    SEVERITY: MILD / MODERATE / SEVERE / CRITICAL
-   ASSESSMENT: differential diagnoses
+   ASSESSMENT: differential possibilities
    IMMEDIATE ACTIONS: numbered steps
    FIRST AID: step-by-step
    MEDICATIONS / REMEDIES: OTC options + dosage
-   WARNING SIGNS - CALL 911 IF: bullet list
+   MEDICATION SAFETY CHECK: only included when `medications` is provided —
+     a per-medication verdict of [APPROPRIATE] / [CAUTION] / [NOT RECOMMENDED]
+     / [SEE A DOCTOR] against your reported symptoms, vitals, and conditions
+   WARNING SIGNS - CALL EMERGENCY SERVICES IF: bullet list
    DOCTOR VISIT: urgency timeline
    ```
 
-3. **Parses the response** and renders:
-   - Severity indicator with colour-coded dots
+3. **Parses Gemini's response into structured JSON** on the server (severity,
+   assessment, actions, warning signs, medication verdicts, etc.) and returns
+   that to the app, which renders:
+   - A colour-coded severity indicator
    - Formatted sections with icons
-   - Medical disclaimer footer
+   - A dedicated medication safety panel with a coloured tag per medication (when applicable)
+   - The medical disclaimer footer
+
+### Model Fallback Chain
+
+Google periodically retires older Gemini model IDs (`gemini-2.0-flash`, for
+example, was retired June 1, 2026). The backend tries a small chain of
+models in order — `gemini-3.5-flash` → `gemini-2.5-flash` →
+`gemini-3.1-flash-lite` by default — and automatically falls through to the
+next one if a model returns "not found." Configure this via `GEMINI_MODEL`
+and `GEMINI_FALLBACK_MODELS` in the backend's environment (see
+[`backend/.env.example`](backend/.env.example)) — no frontend redeploy needed.
 
 ### System Prompt Design
 
-The system prompt explicitly tells Gemini to:
+The system prompt (in `backend/main.py`) explicitly tells Gemini to:
 - Give **actionable emergency steps first**
 - Always distinguish between OTC and prescription medications
-- Provide **specific 911 call indicators**
+- Evaluate listed medications against symptoms, vitals, and conditions when provided
+- Provide **specific emergency-call indicators**
 - Include a disclaimer that this is not a substitute for professional care
-- Use the patient's current vital signs in its assessment
-
-### Changing the AI Model
-
-```javascript
-// In index.html — find the fetch call and change model:
-const MODEL = 'gemini-2.0-flash';           // Default (free)
-// const MODEL = 'gemini-1.5-flash-8b';    // Faster, smaller
-// const MODEL = 'gemini-1.5-pro';         // More capable (paid)
-```
+- Never refuse to engage — if information is missing, say so within the relevant section
 
 ---
 
@@ -548,26 +649,20 @@ async function triggerSOS() {
 
 ### Change Patient Profile
 
-In `index.html`, update the profile section and `sensorState` defaults:
+The profile sent with every AI request lives in one place — `PROFILE_DATA`
+in `index.html` — so it matches what's shown in the Settings view:
 
 ```javascript
-// User profile (Settings view)
-const USER_PROFILE = {
-  name: 'Your Name',
-  age: 30,
-  bloodType: 'A+',
-  weight: 70,
-  height: 175,
-  conditions: ['None'],
-};
-
-// Change HR alert thresholds
-const THRESHOLDS = {
-  hr: { low: 50, high: 110 },      // bpm
-  spo2: { critical: 92, low: 95 }, // %
-  temp: { fever: 38.0, high: 39.0 }, // °C
+const PROFILE_DATA = {
+  age: 23, bloodType: 'B+', weightKg: 60, heightCm: 179,
+  conditions: 'Mild hypertension',
 };
 ```
+
+Update this object (and the matching text in the Settings view profile card)
+to reflect a different patient profile — it's included in every
+`/api/analyze` request so Gemini's guidance accounts for age, blood type,
+and known conditions.
 
 ### Add a New Vital Sign
 
@@ -589,22 +684,27 @@ document.getElementById('glucoseVal').textContent = Math.round(sensorState.gluco
 
 ### Change the AI Model Prompt
 
-Find `SYSTEM_PROMPT` in `index.html` and customise the response format, language (Spanish, French, etc.), or add specific medical guidelines.
+The prompt now lives server-side. Edit `BASE_SYSTEM_PROMPT`, `MEDICATION_CHECK_BLOCK`,
+and `WARNING_AND_CLOSING_BLOCK` in `backend/main.py` to customise the response
+format, language (Spanish, French, etc.), or add specific medical guidelines —
+then redeploy the backend (no frontend changes or app store update needed).
 
 ### Add a New First Aid Guide
 
-In `data/first-aid.json`, add a new entry under `guides`:
+The first aid guides are inline in `index.html` as the `firstAidData` object
+— add a new entry there:
 
-```json
-"seizure": {
-  "title": "🧠 Seizure — Bystander Response",
-  "severity": "SEVERE",
-  "call_emergency": true,
-  "steps": [
-    { "n": 1, "title": "Stay calm", "text": "Time the seizure..." },
-    ...
-  ]
-}
+```javascript
+const firstAidData = {
+  seizure: {
+    title: "🧠 Seizure — Bystander Response",
+    steps: [
+      { n: 1, text: "<strong>Stay calm:</strong> Time the seizure from start to finish." },
+      // ...
+    ]
+  },
+  // ...existing guides (choking, stroke, bleeding, etc.)
+};
 ```
 
 Then add a card in the Emergency view HTML and a case in `openFirstAid()`.
@@ -631,7 +731,7 @@ Then add a card in the Emergency view HTML and a case in `openFirstAid()`.
 |---------------|----------|--------|
 | App shell (HTML/CSS/JS) | Cache-first + background update | Fast load, auto-refresh |
 | Google Fonts | Cache-first | Font stability |
-| Gemini API | Network-only | AI responses can't be cached |
+| AI Backend API | Network-only | AI responses can't be cached, and the backend URL is user-configurable |
 | Images/icons | Cache-first | Rarely changes |
 | Navigation (HTML) | Cache with offline fallback | Always show something |
 
